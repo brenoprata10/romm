@@ -107,13 +107,6 @@ onMounted(async () => {
 
 <template>
   <v-card class="translucent py-8 px-5" width="500">
-	  <v-btn
-			  type="button"
-			  class="bg-toplayer mt-4"
-			  variant="text"
-			  >
-			  Test
-	  </v-btn>
     <v-img src="/assets/isotipo.svg" class="mx-auto mb-8" width="80" />
     <v-expand-transition>
       <v-row v-if="!forgotMode" class="justify-center mt-2" no-gutters>
