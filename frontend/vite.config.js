@@ -96,7 +96,7 @@ function cssTargetsFromBrowserslist() {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Load ENV variables from the parent directory and the current directory.
-  const envPrefixes = ["VITE", "DEV"];
+  const envPrefixes = ["VITE", "DEV", "TAURI_ENV_*"];
   const env = {
     ...loadEnv(mode, "../", envPrefixes),
     ...loadEnv(mode, "./", envPrefixes),
@@ -107,15 +107,21 @@ export default defineConfig(({ mode }) => {
   const pwaDevEnabled = env.DEV_PWA === "true";
 
   return {
+    clearScreen: false,
     optimizeDeps: {
       include: VUETIFY_COMPONENTS,
     },
     build: {
-      target: "esnext",
-      // Browser targets for CSS (prefixing + down-leveling) come from the
-      // shared `.browserslistrc`. Never hand-write a `-webkit-` twin next to a
-      // standard property: Lightning CSS collapses the pair to whichever is
-      // declared last, so let it generate the prefixes from these targets.
+      // Tauri uses Chromium on Windows and WebKit on macOS and Linux
+      target:
+        env.TAURI_ENV_PLATFORM == 'windows'
+          ? 'chrome105'
+          : 'safari13',
+      // don't minify for debug builds
+      minify: !env.TAURI_ENV_DEBUG ? 'esbuild' : false,
+      // produce sourcemaps for debug builds
+      sourcemap: !!env.TAURI_ENV_DEBUG,
+
       cssTarget: cssTargetsFromBrowserslist(),
     },
     plugins: [
@@ -185,6 +191,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       port: httpsMode ? 8443 : 3000,
+      strictPort: true,
       allowedHosts: ["localhost", "127.0.0.1", "romm.dev"],
       ...(httpsMode
         ? {

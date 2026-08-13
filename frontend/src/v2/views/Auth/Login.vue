@@ -10,6 +10,7 @@ import LoginForm from "@/v2/components/Auth/LoginForm.vue";
 import OIDCButton from "@/v2/components/Auth/OIDCButton.vue";
 import ResetForm from "@/v2/components/Auth/ResetForm.vue";
 import AuthCard from "@/v2/components/shared/AuthCard.vue";
+import { invoke } from '@tauri-apps/api/core';
 
 const heartbeatStore = storeHeartbeat();
 
@@ -31,10 +32,24 @@ onMounted(() => {
     oidcButtonRef.value?.login();
   }
 });
+
+async function test() {
+	console.log("test")
+	console.log(await invoke("command_get_stats"))
+}
+
 </script>
 
 <template>
   <AuthCard>
+	  <v-btn
+			  type="button"
+			  class="bg-toplayer mt-4"
+			  variant="text"
+			  @click="test()"
+			  >
+			  Test
+	  </v-btn>
     <!-- Login + OIDC panel -->
     <RExpandTransition>
       <div v-show="!forgotMode" class="r-v2-login__panel">
