@@ -24,13 +24,12 @@ const router = useRouter();
 const authStore = storeAuth();
 const snackbar = useSnackbar();
 
-const url = ref("");
 const username = ref("");
 const password = ref("");
 const loggingIn = ref(false);
 
 async function submit() {
-  if (!username.value || !password.value || !url.value) return;
+  if (!username.value || !password.value) return;
   loggingIn.value = true;
   try {
     await identityApi.login(username.value, password.value);
@@ -72,16 +71,6 @@ defineExpose({ loggingIn });
 
 <template>
   <form class="r-v2-login-form" @submit.prevent="submit">
-    <RTextField
-      v-model="url"
-      :label="'URL'"
-      type="url"
-      variant="underlined"
-      autocomplete="url"
-      name="url"
-      prepend-inner-icon="mdi-web"
-      :disabled="loggingIn"
-    />
     <RTextField
       v-model="username"
       :label="t('login.username')"
