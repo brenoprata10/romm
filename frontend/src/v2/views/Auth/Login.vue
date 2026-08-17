@@ -3,13 +3,14 @@
 // `forgotMode`, each animated in/out with RExpandTransition. Login +
 // OIDC sit together; the reset form replaces them when the user clicks
 // "forgot password".
-import { RDivider, RExpandTransition, RBtn, RTextField } from "@v2/lib";
+import { RDivider, RExpandTransition, RBtn } from "@v2/lib";
 import { onMounted, ref } from "vue";
 import storeHeartbeat from "@/stores/heartbeat";
 import LoginForm from "@/v2/components/Auth/LoginForm.vue";
 import OIDCButton from "@/v2/components/Auth/OIDCButton.vue";
 import ResetForm from "@/v2/components/Auth/ResetForm.vue";
 import AuthCard from "@/v2/components/shared/AuthCard.vue";
+import ServerCard from "@/v2/components/Auth/Server.vue";
 import identityApi from "@/services/api/identity";
 
 const heartbeatStore = storeHeartbeat();
@@ -24,21 +25,28 @@ const {
 } = heartbeatStore.value;
 
 const forgotMode = ref(false);
-const rommTarget = ref<string | null>(localStorage.getItem("rommTarget"))
-const url = ref("");
+const showServerCard = ref(Boolean(!localStorage.getItem('settings.rommTarget')));
 const loginFormRef = ref<InstanceType<typeof LoginForm> | null>(null);
 const oidcButtonRef = ref<InstanceType<typeof OIDCButton> | null>(null);
 
-onMounted(() => {
+onMounted(async () => {
   if (oidcEnabled && oidcAutologin) {
     oidcButtonRef.value?.login();
   }
+  const rommTarget = localStorage.getItem('settings.rommTarget')
+  if (rommTarget) {
+    await identityApi.setRommTarget(rommTarget);
+  }
+
 });
 
-async function setRommTarget() {
-  await identityApi.setRommTarget(url.value);
-  rommTarget.value = url.value;
-  localStorage.setItem("rommTarget", url.value)
+function resetServerURL() {
+  showServerCard.value = true
+  localStorage.removeItem("settings.rommTarget")
+}
+
+function toggleShowServerCard() {
+  showServerCard.value = !showServerCard.value
 }
 
 </script>
@@ -47,32 +55,21 @@ async function setRommTarget() {
   <AuthCard>
     <!-- Romm Set Target panel -->
     <RExpandTransition>
-      <div v-show="!rommTarget">
-        <RTextField
-          v-model="url"
-          :label="'URL'"
-          type="url"
-          variant="underlined"
-          autocomplete="url"
-          name="url"
-          prepend-inner-icon="mdi-web"
-        />
-
-        <RBtn
-          type="button"
-          variant="flat"
-          color="primary"
-          block
-          prepend-icon="mdi-arrow-right"
-          @click="setRommTarget()"
-        >
-          Continue
-        </RBtn>
+      <div v-show="showServerCard" class="r-v2-url__panel">
+        <ServerCard @continue="toggleShowServerCard()" />
       </div>
     </RExpandTransition>
     <!-- Login + OIDC panel -->
     <RExpandTransition>
-      <div v-show="!forgotMode && rommTarget" class="r-v2-login__panel">
+      <div v-show="!forgotMode && !showServerCard" class="r-v2-login__panel">
+        <RBtn
+          type="button"
+          variant="plain"
+          prepend-icon="mdi-server"
+          @click="resetServerURL()"
+        >
+          Switch Server
+        </RBtn>
         <LoginForm
           v-if="!loginDisabled"
           ref="loginFormRef"
@@ -95,7 +92,7 @@ async function setRommTarget() {
 
     <!-- Forgot-password panel -->
     <RExpandTransition>
-      <div v-show="forgotMode && !loginDisabled && rommTarget" class="r-v2-login__panel">
+      <div v-show="forgotMode && !loginDisabled && !showServerCard" class="r-v2-login__panel">
         <ResetForm @done="forgotMode = false" @cancel="forgotMode = false" />
       </div>
     </RExpandTransition>
@@ -115,5 +112,11 @@ async function setRommTarget() {
   font-size: var(--r-font-size-xs);
   text-transform: uppercase;
   letter-spacing: 0.1em;
+}
+
+.r-v2-url__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-space-4);
 }
 </style>
