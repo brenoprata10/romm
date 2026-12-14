@@ -1,8 +1,9 @@
 import { io } from "socket.io-client";
-import { getRommTarget } from "@/services/desktopServer";
+import { isRommateDesktop } from "@/services/desktopServer";
 
-export default io(getRommTarget() ?? "/", {
+export default io({
   path: "/ws/socket.io/",
-  transports: ["websocket", "polling"],
+  // The desktop HTTP proxy carries the login cookie but cannot upgrade connections.
+  transports: isRommateDesktop() ? ["polling"] : ["websocket", "polling"],
   autoConnect: false,
 });
