@@ -69,20 +69,22 @@ async function initializeData() {
   ]);
 }
 
-async function initializeDesktopServer() {
+async function initializeDesktopServer(): Promise<boolean> {
   if (!isRommateDesktop()) {
-    return;
+    return true;
   }
 
   const target = getRommTarget();
   if (!target) {
-    return;
+    return false;
   }
 
   try {
     await identityApi.setRommTarget(target);
+    return true;
   } catch (error) {
     console.error("Error configuring the Romm server proxy:", error);
+    return false;
   }
 }
 
@@ -106,8 +108,12 @@ async function initializeApp() {
   // Locale messages gate the router alongside the initial data: the guard
   // resolves the route title as soon as the router is installed, and with
   // messages still in flight it would set the raw key as the tab title.
-  await initializeDesktopServer();
-  await Promise.all([initializeData(), localesReady]);
+  const desktopServerReady = await initializeDesktopServer();
+  if (desktopServerReady) {
+    await Promise.all([initializeData(), localesReady]);
+  } else {
+    await localesReady;
+  }
 
   // Route-level lazy imports fail outside vite's preload helper, so stale
   // chunks during navigation surface here instead of as vite:preloadError.
