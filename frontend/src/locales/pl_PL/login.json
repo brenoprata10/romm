@@ -2,6 +2,7 @@
   "avatar-save-warning": "Konto utworzone, ale nie udało się zapisać awatara: {error}. Możesz go ustawić później w ustawieniach profilu.",
   "back-to-login": "Powrót do logowania",
   "confirm-new-password": "Potwierdź nowe hasło",
+  "connect-server": "Połącz z serwerem",
   "forgot-password": "Zapomniałeś hasła?",
   "login": "Zaloguj się",
   "login-failed": "Logowanie nie powiodło się",
@@ -18,7 +19,10 @@
   "reset-sent": "Link do resetu został wysłany. Skontaktuj się z administratorem.",
   "reset-sent-email": "Jeśli konto ma adres e-mail, link do resetu jest w drodze. Jeśli nie, zapytaj administratora.",
   "send-reset-link": "Wyślij link do resetu",
+  "server-connect-failed": "Nie można połączyć się z serwerem Romm: {error}",
+  "server-url": "URL serwera Romm",
   "setup-wizard": "Kreator konfiguracji",
+  "switch-server": "Zmień serwer",
   "unable-to-login": "Nie można zalogować: {error}",
   "unable-to-reset-password": "Nie można zresetować hasła: {error}",
   "username": "Nazwa użytkownika"

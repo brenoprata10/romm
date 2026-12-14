@@ -2,6 +2,7 @@
   "avatar-save-warning": "Cuenta creada, pero no se pudo guardar el avatar: {error}. Puedes configurarlo más tarde desde los ajustes del perfil.",
   "back-to-login": "Volver a iniciar sesión",
   "confirm-new-password": "Confirmar nueva contraseña",
+  "connect-server": "Conectar al servidor",
   "forgot-password": "¿Olvidates tu contraseña?",
   "login": "Iniciar sesión",
   "login-failed": "Error al iniciar sesión",
@@ -18,7 +19,10 @@
   "reset-sent": "Enlace de restablecimiento enviado. Contacta a tu administrador.",
   "reset-sent-email": "Si esa cuenta tiene un correo, el enlace de restablecimiento va de camino. Si no, pregunta a tu administrador.",
   "send-reset-link": "Enviar enlace de restablecimiento",
+  "server-connect-failed": "No se pudo conectar al servidor Romm: {error}",
+  "server-url": "URL del servidor Romm",
   "setup-wizard": "Asistente de configuración",
+  "switch-server": "Cambiar de servidor",
   "unable-to-login": "No se puede iniciar sesión: {error}",
   "unable-to-reset-password": "No se puede restablecer la contraseña: {error}",
   "username": "Usuario"

@@ -2,6 +2,7 @@
   "avatar-save-warning": "Účet byl vytvořen, ale avatar se nepodařilo uložit: {error}. Můžete jej nastavit později v nastavení profilu.",
   "back-to-login": "Zpět na přihlášení",
   "confirm-new-password": "Potvrďte nové heslo",
+  "connect-server": "Připojit k serveru",
   "forgot-password": "Zapomněli jste heslo?",
   "login": "Přihlásit se",
   "login-failed": "Přihlášení selhalo",
@@ -18,7 +19,10 @@
   "reset-sent": "Odkaz pro resetování odeslán. Kontaktujte svého administrátora.",
   "reset-sent-email": "Pokud má účet e-mailovou adresu, odkaz pro resetování je na cestě. Pokud ne, obraťte se na administrátora.",
   "send-reset-link": "Odeslat odkaz pro resetování",
+  "server-connect-failed": "Nelze se připojit k serveru Romm: {error}",
+  "server-url": "URL adresa serveru Romm",
   "setup-wizard": "Průvodce nastavením",
+  "switch-server": "Přepnout server",
   "unable-to-login": "Nelze se přihlásit: {error}",
   "unable-to-reset-password": "Nelze resetovat heslo: {error}",
   "username": "Uživatelské jméno"

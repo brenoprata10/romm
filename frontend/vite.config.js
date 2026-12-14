@@ -13,19 +13,24 @@ import { trimMdiIcons } from "./scripts/trimMdiIcons";
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Load ENV variables from the parent directory and the current directory.
-  const envPrefixes = ["VITE", "DEV"];
+  const envPrefixes = ["VITE", "DEV", "TAURI_ENV_"];
   const env = {
     ...loadEnv(mode, "../", envPrefixes),
     ...loadEnv(mode, "./", envPrefixes),
   };
 
-  const backendPort = env.DEV_PORT ?? "5000";
+  const tauriPlatform = env.TAURI_ENV_PLATFORM;
+  const tauriMode = Boolean(tauriPlatform);
+  const backendPort = env.DEV_PORT ?? (tauriMode ? "5080" : "5000");
   const httpsMode = env.DEV_HTTPS === "true";
   const pwaDevEnabled = env.DEV_PWA === "true";
   const vueDevtoolsEnabled = env.DEV_VUE_DEVTOOLS === "true";
 
-  const proxyTarget = env.DEV_PROXY_TARGET || `http://127.0.0.1:${backendPort}`;
-  const remote = Boolean(env.DEV_PROXY_TARGET);
+  const remote = !tauriMode && Boolean(env.DEV_PROXY_TARGET);
+  const proxyTarget =
+    !tauriMode && env.DEV_PROXY_TARGET
+      ? env.DEV_PROXY_TARGET
+      : `http://127.0.0.1:${backendPort}`;
   const upstream = {
     target: proxyTarget,
     changeOrigin: remote,
@@ -46,10 +51,16 @@ export default defineConfig(({ mode }) => {
     },
     // Local dev serves covers from the frontend/assets symlink.
     ...(remote ? { "/assets/romm": upstream } : {}),
+    ...(tauriMode ? { "/assets/romm/resources": upstream } : {}),
   };
 
   return {
     build: {
+      ...(tauriMode
+        ? {
+            target: tauriPlatform === "windows" ? "chrome105" : "safari13",
+          }
+        : {}),
       // AudioWorklet.addModule is only dependable with a real URL, and Vite
       // inlines any asset under 4KB as a data: URI, so keep the worklet out.
       assetsInlineLimit: (filePath) =>

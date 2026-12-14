@@ -2,6 +2,7 @@
   "avatar-save-warning": "账户已创建，但头像保存失败：{error}。您可以稍后在个人资料设置中设置头像。",
   "back-to-login": "返回登录",
   "confirm-new-password": "确认新密码",
+  "connect-server": "连接到服务器",
   "forgot-password": "忘记密码？",
   "login": "登录",
   "login-failed": "登录失败",
@@ -18,7 +19,10 @@
   "reset-sent": "重置链接已发送。请联系管理员。",
   "reset-sent-email": "如果该账户设置了电子邮件地址，重置链接已在路上。如果没有，请联系管理员。",
   "send-reset-link": "发送重置链接",
+  "server-connect-failed": "无法连接到 Romm 服务器：{error}",
+  "server-url": "Romm 服务器 URL",
   "setup-wizard": "设置向导",
+  "switch-server": "切换服务器",
   "unable-to-login": "无法登录：{error}",
   "unable-to-reset-password": "无法重置密码：{error}",
   "username": "用户名"

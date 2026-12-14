@@ -2,6 +2,7 @@
   "avatar-save-warning": "A fiók létrejött, de az avatar mentése sikertelen: {error}. Később beállíthatod a profilbeállításokból.",
   "back-to-login": "Vissza a bejelentkezéshez",
   "confirm-new-password": "Új jelszó megerősítése",
+  "connect-server": "Csatlakozás a szerverhez",
   "forgot-password": "Elfelejtetted a jelszavad?",
   "login": "Bejelentkezés",
   "login-failed": "Sikertelen bejelentkezés",
@@ -18,7 +19,10 @@
   "reset-sent": "Visszaállítási link kiküldve. Lépj kapcsolatba az adminnal.",
   "reset-sent-email": "Ha a fióknak van e-mail-címe, a visszaállítási link úton van. Ha nincs, kérdezd az admint.",
   "send-reset-link": "Visszaállítási link küldése",
+  "server-connect-failed": "Nem sikerült csatlakozni a Romm-szerverhez: {error}",
+  "server-url": "A Romm-kiszolgáló URL-címe",
   "setup-wizard": "Beállítási varázsló",
+  "switch-server": "Szerver váltása",
   "unable-to-login": "Nem sikerült bejelentkezni: {error}",
   "unable-to-reset-password": "A jelszó visszaállítása sikertelen: {error}",
   "username": "Felhasználónév"

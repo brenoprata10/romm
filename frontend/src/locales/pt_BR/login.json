@@ -2,6 +2,7 @@
   "avatar-save-warning": "Conta criada, mas não foi possível salvar o avatar: {error}. Você pode defini-lo mais tarde nas configurações do perfil.",
   "back-to-login": "Voltar para o login",
   "confirm-new-password": "Confirmar nova senha",
+  "connect-server": "Conectar ao servidor",
   "forgot-password": "Esqueceu sua senha?",
   "login": "Entrar",
   "login-failed": "Falha no login",
@@ -18,7 +19,10 @@
   "reset-sent": "Link de redefinição enviado. Contate o administrador.",
   "reset-sent-email": "Se a conta tiver um e-mail, o link de redefinição está a caminho. Se não, fale com o administrador.",
   "send-reset-link": "Enviar link de redefinição",
+  "server-connect-failed": "Não foi possível conectar ao servidor Romm: {error}",
+  "server-url": "URL do servidor Romm",
   "setup-wizard": "Assistente de configuração",
+  "switch-server": "Trocar de servidor",
   "unable-to-login": "Não foi possível fazer login: {error}",
   "unable-to-reset-password": "Não foi possível redefinir a senha: {error}",
   "username": "Nome de usuário"

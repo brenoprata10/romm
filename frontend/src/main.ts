@@ -8,6 +8,8 @@ import { ChromeLabelsKey } from "@/lib/a11y/chromeLabels";
 import { localesReady } from "@/locales";
 import { registerPlugins } from "@/plugins";
 import router from "@/plugins/router";
+import identityApi from "@/services/api/identity";
+import { getRommTarget, isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeConfig from "@/stores/config";
 import storeHeartbeat from "@/stores/heartbeat";
@@ -67,6 +69,23 @@ async function initializeData() {
   ]);
 }
 
+async function initializeDesktopServer() {
+  if (!isRommateDesktop()) {
+    return;
+  }
+
+  const target = getRommTarget();
+  if (!target) {
+    return;
+  }
+
+  try {
+    await identityApi.setRommTarget(target);
+  } catch (error) {
+    console.error("Error configuring the Romm server proxy:", error);
+  }
+}
+
 async function initializeApp() {
   const app = createApp(App);
 
@@ -87,6 +106,7 @@ async function initializeApp() {
   // Locale messages gate the router alongside the initial data: the guard
   // resolves the route title as soon as the router is installed, and with
   // messages still in flight it would set the raw key as the tab title.
+  await initializeDesktopServer();
   await Promise.all([initializeData(), localesReady]);
 
   // Route-level lazy imports fail outside vite's preload helper, so stale

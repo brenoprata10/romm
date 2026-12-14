@@ -2,6 +2,7 @@
   "avatar-save-warning": "Account created, but the avatar couldn't be saved: {error}. You can set it later from profile settings.",
   "back-to-login": "Back to login",
   "confirm-new-password": "Confirm new password",
+  "connect-server": "Connect to server",
   "forgot-password": "Forgot your password?",
   "login": "Login",
   "login-failed": "Login failed",
@@ -18,7 +19,10 @@
   "reset-sent": "Reset link sent. Contact your admin.",
   "reset-sent-email": "If that account has an email address, a reset link is on its way. If not, ask your admin.",
   "send-reset-link": "Send reset link",
+  "server-connect-failed": "Unable to connect to Romm server: {error}",
+  "server-url": "Romm server URL",
   "setup-wizard": "Setup wizard",
+  "switch-server": "Switch server",
   "unable-to-login": "Unable to login: {error}",
   "unable-to-reset-password": "Unable to reset password: {error}",
   "username": "Username"

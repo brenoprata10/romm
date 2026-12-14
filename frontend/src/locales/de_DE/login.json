@@ -2,6 +2,7 @@
   "avatar-save-warning": "Konto erstellt, aber der Avatar konnte nicht gespeichert werden: {error}. Du kannst ihn später in den Profileinstellungen festlegen.",
   "back-to-login": "Zurück zum Login",
   "confirm-new-password": "Neues Passwort bestätigen",
+  "connect-server": "Mit dem Server verbinden",
   "forgot-password": "Passwort vergessen?",
   "login": "Einloggen",
   "login-failed": "Anmeldung fehlgeschlagen",
@@ -18,7 +19,10 @@
   "reset-sent": "Link zum Zurücksetzen wurde gesendet. Kontaktieren Sie Ihren Administrator.",
   "reset-sent-email": "Wenn das Konto eine E-Mail-Adresse hat, ist ein Link zum Zurücksetzen unterwegs. Wenn nicht, frag deinen Administrator.",
   "send-reset-link": "Link zum Zurücksetzen senden",
+  "server-connect-failed": "Verbindung zum Romm-Server fehlgeschlagen: {error}",
+  "server-url": "Romm-Server-URL",
   "setup-wizard": "Einrichtungsassistent",
+  "switch-server": "Server wechseln",
   "unable-to-login": "Anmeldung nicht möglich: {error}",
   "unable-to-reset-password": "Passwort konnte nicht zurückgesetzt werden: {error}",
   "username": "Benutzername"
