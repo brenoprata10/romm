@@ -18,7 +18,11 @@ import { confirmJoinStream } from "@/islands/streaming/composables/useJoinStream
 import { useStreamingStore } from "@/islands/streaming/store";
 import romApi from "@/services/api/rom";
 import { isRommateDesktop } from "@/services/desktopServer";
-import { canPlayWithRetroArch, playDownloadedRom } from "@/services/retroarch";
+import {
+  canPlayWithRetroArch,
+  getRetroarchSetupFailure,
+  playDownloadedRom,
+} from "@/services/retroarch";
 import { openNativeDownloadDirectory } from "@/services/tauriDownloads";
 import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
@@ -133,9 +137,7 @@ export function useGameActions(
   const canInstallLocally = computed(() => {
     const rom = getRom();
     return Boolean(
-      isRommateDesktop() &&
-        rom &&
-        canPlayWithRetroArch(rom.platform_slug),
+      isRommateDesktop() && rom && canPlayWithRetroArch(rom.platform_slug),
     );
   });
 
@@ -315,13 +317,13 @@ export function useGameActions(
     const deviceInstall = heartbeat.value.DEVICE_INSTALL;
     return Boolean(
       rom?.has_file_on_disk &&
-      deviceInstall.ENABLED &&
-      !deviceInstall.EXCLUDED_PLATFORM_SLUGS.includes(
-        rom.platform_slug.toLowerCase(),
-      ) &&
-      auth.scopes.includes("devices.read") &&
-      auth.scopes.includes("devices.write") &&
-      auth.scopes.includes("roms.read"),
+        deviceInstall.ENABLED &&
+        !deviceInstall.EXCLUDED_PLATFORM_SLUGS.includes(
+          rom.platform_slug.toLowerCase(),
+        ) &&
+        auth.scopes.includes("devices.read") &&
+        auth.scopes.includes("devices.write") &&
+        auth.scopes.includes("roms.read"),
     );
   });
 
@@ -404,13 +406,23 @@ export function useGameActions(
 
     try {
       await playDownloadedRom(rom);
-    } catch {
+    } catch (error) {
       console.error("[native] Could not start RetroArch.");
+      const setupFailure = getRetroarchSetupFailure(error);
+      if (setupFailure?.kind === "core-missing") {
+        snackbar.error(
+          t("play.native-retroarch-core-missing", {
+            core: setupFailure.core,
+          }),
+          { icon: "mdi-alert-circle-outline", timeout: 4500 },
+        );
+        return;
+      }
       snackbar.error(
         t("play.native-launch-failed", {
           name: rom.name ?? rom.fs_name_no_ext,
         }),
-        { icon: "mdi-alert-circle-outline" },
+        { icon: "mdi-alert-circle-outline", timeout: 4500 },
       );
     }
   }

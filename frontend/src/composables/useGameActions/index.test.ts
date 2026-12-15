@@ -29,6 +29,12 @@ const canPlayEasyRpg = { value: false };
 const canPlayRuffle = { value: false };
 const canPlayNative = { value: false };
 const retroarchSupported = { value: true };
+const retroarchSetupFailure = {
+  value: null as { kind: "core-missing"; core: string } | null,
+};
+const getRetroarchSetupFailure = vi.fn(
+  (_error: unknown) => retroarchSetupFailure.value,
+);
 const streamContainer = { value: null as object | null };
 const joinableSession = {
   value: null as { host_username: string | null; container?: string } | null,
@@ -71,6 +77,7 @@ vi.mock("@/services/desktopServer", () => ({
 }));
 vi.mock("@/services/retroarch", () => ({
   canPlayWithRetroArch: () => retroarchSupported.value,
+  getRetroarchSetupFailure: (error: unknown) => getRetroarchSetupFailure(error),
   playDownloadedRom: (rom: SimpleRom) => playDownloadedRom(rom),
 }));
 vi.mock("@/services/tauriDownloads", () => ({
@@ -220,6 +227,10 @@ beforeEach(() => {
   canPlayRuffle.value = false;
   canPlayNative.value = false;
   retroarchSupported.value = true;
+  retroarchSetupFailure.value = null;
+  getRetroarchSetupFailure
+    .mockReset()
+    .mockImplementation(() => retroarchSetupFailure.value);
   streamContainer.value = null;
   joinableSession.value = null;
   grantedActions.value = null;
@@ -805,6 +816,21 @@ describe("useGameActions native ROM actions", () => {
     await useGameActions(() => rom).playDownloadedLocally();
 
     expect(playDownloadedRom).toHaveBeenCalledWith(rom);
+  });
+
+  it("reports when the selected RetroArch core is missing", async () => {
+    retroarchSetupFailure.value = { kind: "core-missing", core: "Flycast" };
+    playDownloadedRom.mockRejectedValueOnce({
+      kind: "retroarchCoreMissing",
+      message: { core: "Flycast" },
+    });
+
+    await useGameActions(() => romWithStatus()).playDownloadedLocally();
+
+    expect(snackbarError).toHaveBeenCalledWith(
+      'play.native-retroarch-core-missing:{"core":"Flycast"}',
+      { icon: "mdi-alert-circle-outline", timeout: 4500 },
+    );
   });
 
   it("offers Install only in the desktop shell for a RetroArch platform", () => {

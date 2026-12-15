@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
-const { canPlayWithRetroArch, playDownloadedRom } = await import(
-  "@/services/retroarch"
-);
+const { canPlayWithRetroArch, getRetroarchSetupFailure, playDownloadedRom } =
+  await import("@/services/retroarch");
 
 describe("downloaded ROM RetroArch launch", () => {
   beforeEach(() => {
@@ -14,6 +13,8 @@ describe("downloaded ROM RetroArch launch", () => {
 
   it("recognizes the platforms with a configured core", () => {
     expect(canPlayWithRetroArch("snes")).toBe(true);
+    expect(canPlayWithRetroArch("dc")).toBe(true);
+    expect(canPlayWithRetroArch("dreamcast")).toBe(true);
     expect(canPlayWithRetroArch("unknown-platform")).toBe(false);
   });
 
@@ -44,5 +45,31 @@ describe("downloaded ROM RetroArch launch", () => {
       }),
     ).rejects.toThrow("No RetroArch core is configured");
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("selects the Flycast core for Dreamcast", async () => {
+    await playDownloadedRom({
+      id: 7,
+      fs_name: "game.cdi",
+      platform_fs_slug: "Dreamcast",
+      platform_slug: "dc",
+    });
+
+    expect(invoke).toHaveBeenCalledWith(
+      "command_play_retroarch_game",
+      expect.objectContaining({ core: "flycast" }),
+    );
+  });
+
+  it("recognizes structured missing-core errors", () => {
+    expect(
+      getRetroarchSetupFailure({
+        kind: "retroarchCoreMissing",
+        message: { core: "Flycast" },
+      }),
+    ).toEqual({ kind: "core-missing", core: "Flycast" });
+    expect(
+      getRetroarchSetupFailure(new Error("RetroArch process exited")),
+    ).toBeNull();
   });
 });
