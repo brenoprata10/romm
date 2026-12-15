@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
 
   const tauriPlatform = env.TAURI_ENV_PLATFORM;
   const tauriMode = Boolean(tauriPlatform);
-  const backendPort = env.DEV_PORT ?? (tauriMode ? "5080" : "5000");
+  const backendPort = tauriMode ? "5080" : (env.DEV_PORT ?? "5000");
   const httpsMode = env.DEV_HTTPS === "true";
   const pwaDevEnabled = env.DEV_PWA === "true";
   const vueDevtoolsEnabled = env.DEV_VUE_DEVTOOLS === "true";

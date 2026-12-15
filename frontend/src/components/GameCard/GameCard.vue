@@ -630,8 +630,10 @@ function onCardKeydown(e: KeyboardEvent) {
 }
 .r-gc__overlay-bottom {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-around;
   align-items: center;
+  row-gap: 6px;
 }
 
 /* Top-right always-visible platform icon. Sits on the cover (outside the

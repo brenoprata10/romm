@@ -67,8 +67,8 @@ function run(fn: () => void | Promise<void>) {
   />
   <RMenuItem
     v-if="actions.canDownload.value"
-    :label="t('rom.download')"
-    icon="mdi-download-outline"
+    :label="t(actions.canInstallLocally.value ? 'rom.install' : 'rom.download')"
+    icon="mdi-download"
     @click="run(actions.download)"
   />
   <RMenuItem

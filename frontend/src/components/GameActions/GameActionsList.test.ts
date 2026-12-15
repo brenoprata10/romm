@@ -19,6 +19,7 @@ type Flags = {
   canDelete: boolean;
   canJoinStream: boolean;
   canDownload: boolean;
+  canInstallLocally: boolean;
   canInstallOnDevice: boolean;
 };
 
@@ -43,6 +44,7 @@ const flags: Flags = {
   canDelete: true,
   canJoinStream: false,
   canInstallOnDevice: false,
+  canInstallLocally: true,
 };
 
 vi.mock("@/composables/useGameActions", () => ({
@@ -127,15 +129,24 @@ describe("GameActionsList: permission gating", () => {
     // Only the divider between the primary and per-user groups survives.
     expect(wrapper.findAll(".divider")).toHaveLength(1);
     // Read-only users keep the actions they can actually perform.
-    expect(shown).toContain("rom.download");
+    expect(shown).toContain("rom.install");
     expect(shown).toContain("rom.add-to-favorites");
   });
 
   it("drops the download actions when no file backs the rom", () => {
     const wrapper = mountList({ canDownload: false });
     const shown = labels(wrapper);
-    expect(shown).not.toContain("rom.download");
+    expect(shown).not.toContain("rom.install");
     expect(shown).not.toContain("rom.copy-link");
+  });
+
+  it("shows Download instead of Install when the ROM cannot be played locally", () => {
+    const shown = labels(
+      mountList({ canDownload: true, canInstallLocally: false }),
+    );
+
+    expect(shown).toContain("rom.download");
+    expect(shown).not.toContain("rom.install");
   });
 
   it("keeps the metadata divider when only some metadata actions are held", () => {

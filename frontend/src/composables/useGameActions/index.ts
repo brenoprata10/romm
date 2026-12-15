@@ -17,8 +17,12 @@ import storeFormatConversions from "@/islands/conversion/store";
 import { confirmJoinStream } from "@/islands/streaming/composables/useJoinStreamConfirm";
 import { useStreamingStore } from "@/islands/streaming/store";
 import romApi from "@/services/api/rom";
+import { isRommateDesktop } from "@/services/desktopServer";
+import { canPlayWithRetroArch, playDownloadedRom } from "@/services/retroarch";
+import { openNativeDownloadDirectory } from "@/services/tauriDownloads";
 import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import storeRoms from "@/stores/roms";
 import type { DetailedRom, SimpleRom } from "@/stores/roms";
 import type { Events } from "@/types/emitter";
@@ -125,6 +129,15 @@ export function useGameActions(
   // Download, the copied link and the QR code all resolve to the download
   // endpoint, which has nothing to serve without a file behind the rom.
   const canDownload = computed(() => Boolean(getRom()?.has_file_on_disk));
+
+  const canInstallLocally = computed(() => {
+    const rom = getRom();
+    return Boolean(
+      isRommateDesktop() &&
+        rom &&
+        canPlayWithRetroArch(rom.platform_slug),
+    );
+  });
 
   // Only the detailed rom carries them, already narrowed to what this caller
   // can convert its single file to.
@@ -384,6 +397,24 @@ export function useGameActions(
     }
   }
 
+  async function playDownloadedLocally() {
+    const rom = getRom();
+    if (!rom || !canPlayWithRetroArch(rom.platform_slug)) return;
+    if (!(await confirmLaunch())) return;
+
+    try {
+      await playDownloadedRom(rom);
+    } catch {
+      console.error("[native] Could not start RetroArch.");
+      snackbar.error(
+        t("play.native-launch-failed", {
+          name: rom.name ?? rom.fs_name_no_ext,
+        }),
+        { icon: "mdi-alert-circle-outline" },
+      );
+    }
+  }
+
   // A platform can be served by both an in-browser core and a streaming
   // container, and they are different products (local latency versus the
   // container's own emulator and save library). The caller says which it
@@ -444,10 +475,36 @@ export function useGameActions(
     a.remove();
   }
 
-  function download() {
+  async function download() {
     const rom = getRom();
     if (!rom) return;
+
+    if (isRommateDesktop()) {
+      try {
+        await useNativeDownloadsStore().downloadRom(rom);
+      } catch {
+        console.error("[native] Could not download ROM.");
+        snackbar.error(
+          t("play.native-error-download", {
+            name: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-alert-circle-outline" },
+        );
+      }
+      return;
+    }
+
     clickLink(getDownloadPath({ rom }), rom.fs_name);
+  }
+
+  async function openDownloadDirectory() {
+    const rom = getRom();
+    if (!rom || !isRommateDesktop()) return;
+    try {
+      await openNativeDownloadDirectory(rom.platform_fs_slug);
+    } catch {
+      console.error("[native] Could not open the ROM download folder.");
+    }
   }
 
   async function downloadAs(format: string) {
@@ -654,6 +711,7 @@ export function useGameActions(
     canOpenInFlashpoint,
     canOpenInSteam,
     canDownload,
+    canInstallLocally,
     downloadFormats,
     canPlay,
     canPlayStream,
@@ -675,10 +733,12 @@ export function useGameActions(
     setScore,
     needsLaunchConfirm,
     play,
+    playDownloadedLocally,
     playPath,
     goToPlatform,
     platformPath,
     download,
+    openDownloadDirectory,
     downloadAs,
     favorite,
     share,

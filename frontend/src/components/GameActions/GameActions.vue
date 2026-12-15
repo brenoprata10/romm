@@ -7,11 +7,8 @@
 // button. The `more` action opens the shared GameActionsList.
 //
 // Right-side group (desktop only): completion + rating + difficulty
-// pickers, separated from the main ribbon by a spacer. All three share
-// MetricMenuButton: the rating/difficulty trigger an RRating popup,
-// completion triggers an RSlider popup. On phones these move into the
-// status button's sheet (GameActionButton `withMetrics`) to save a row.
-// Writes are optimistic via useGameActions.setScore.
+// pickers, separated from the main ribbon by a spacer.
+// On phones these move into the status button's sheet to save a row.
 import { computed, ref, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import GameActionButton from "@/components/GameActions/GameActionButton.vue";
@@ -89,7 +86,8 @@ useGridNav(rootEl, {
       :rom="rom"
       action="download"
       :size="btnSize"
-      variant="surface"
+      variant="emphasized"
+      with-label
     />
     <GameActionButton
       v-if="actions.canDownload.value"

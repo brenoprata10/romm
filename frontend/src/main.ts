@@ -79,13 +79,22 @@ async function initializeDesktopServer(): Promise<boolean> {
     return false;
   }
 
-  try {
-    await identityApi.setRommTarget(target);
-    return true;
-  } catch (error) {
-    console.error("Error configuring the Romm server proxy:", error);
-    return false;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await identityApi.setRommTarget(target);
+      return true;
+    } catch {
+      if (attempt === 5) {
+        console.error("Could not configure the RomM server proxy.");
+        return false;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(1500, 100 * 2 ** attempt)),
+      );
+    }
   }
+
+  return false;
 }
 
 async function initializeApp() {

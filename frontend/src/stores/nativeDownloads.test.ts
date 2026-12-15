@@ -1,0 +1,119 @@
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { NativeDownloadEvent } from "@/services/tauriDownloads";
+import type { SimpleRom } from "@/stores/roms";
+import { romFixture } from "@/utils/rom.fixtures";
+
+const desktop = vi.hoisted(() => ({ value: true }));
+const isNativeRomDownloaded = vi.fn(
+  (_fileName: string, _platformSlug: string) => Promise.resolve(false),
+);
+const startNativeRomDownload = vi.fn(
+  (
+    _id: string,
+    _romId: number,
+    _onEvent: (event: NativeDownloadEvent) => void,
+  ) => Promise.resolve(),
+);
+
+vi.mock("@/services/desktopServer", () => ({
+  isRommateDesktop: () => desktop.value,
+}));
+vi.mock("@/services/tauriDownloads", () => ({
+  isNativeRomDownloaded,
+  startNativeRomDownload,
+}));
+
+const { useNativeDownloadsStore } = await import("@/stores/nativeDownloads");
+
+function rom(overrides: Partial<SimpleRom> = {}): SimpleRom {
+  return romFixture({
+    id: 7,
+    fs_name: "game.sfc",
+    platform_fs_slug: "snes",
+    ...overrides,
+  });
+}
+
+describe("native ROM downloads", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    desktop.value = true;
+    isNativeRomDownloaded.mockReset().mockResolvedValue(false);
+    startNativeRomDownload.mockReset().mockResolvedValue();
+  });
+
+  it("checks and remembers whether the ROM is already local", async () => {
+    isNativeRomDownloaded.mockResolvedValue(true);
+    const store = useNativeDownloadsStore();
+
+    await expect(store.checkLocalFile(rom())).resolves.toBe(true);
+    expect(store.localFiles["snes/game.sfc"]).toBe(true);
+    expect(isNativeRomDownloaded).toHaveBeenCalledWith("game.sfc", "snes");
+  });
+
+  it("updates progress and marks the ROM local when finished", async () => {
+    let emit: ((event: NativeDownloadEvent) => void) | undefined;
+    startNativeRomDownload.mockImplementation(
+      async (_id, _romId, onEvent) => {
+        emit = onEvent;
+      },
+    );
+    const store = useNativeDownloadsStore();
+    const pending = store.downloadRom(rom());
+
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledOnce(),
+    );
+    const id = store.downloads["snes/game.sfc"]?.id;
+    expect(id).toBeTruthy();
+    emit?.({ event: "started", id: id! });
+    emit?.({
+      event: "progress",
+      id: id!,
+      downloaded: 512,
+      progress: 50,
+      speed: 1,
+    });
+
+    expect(store.downloads["snes/game.sfc"]).toMatchObject({
+      event: "progress",
+      downloaded: 512,
+      progress: 50,
+    });
+
+    emit?.({ event: "finished", id: id! });
+    await expect(pending).resolves.toBeUndefined();
+    expect(store.downloads["snes/game.sfc"]).toBeUndefined();
+    expect(store.localFiles["snes/game.sfc"]).toBe(true);
+  });
+
+  it("clears failed downloads and rejects with the native error", async () => {
+    let emit: ((event: NativeDownloadEvent) => void) | undefined;
+    startNativeRomDownload.mockImplementation(
+      async (_id, _romId, onEvent) => {
+        emit = onEvent;
+      },
+    );
+    const store = useNativeDownloadsStore();
+    const pending = store.downloadRom(rom());
+
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledOnce(),
+    );
+    const id = store.downloads["snes/game.sfc"]?.id;
+    emit?.({ event: "failed", id: id! });
+
+    await expect(pending).rejects.toThrow("native download failed");
+    expect(store.downloads["snes/game.sfc"]).toBeUndefined();
+    expect(store.localFiles["snes/game.sfc"]).toBe(false);
+  });
+
+  it("does not invoke native commands in a browser", async () => {
+    desktop.value = false;
+    const store = useNativeDownloadsStore();
+
+    await expect(store.checkLocalFile(rom())).resolves.toBe(false);
+    expect(isNativeRomDownloaded).not.toHaveBeenCalled();
+  });
+});
