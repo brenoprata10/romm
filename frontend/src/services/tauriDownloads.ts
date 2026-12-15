@@ -32,6 +32,10 @@ export async function openNativeDownloadDirectory(
   await invoke<void>("command_open_download_directory", { platformSlug });
 }
 
+export async function cancelNativeRomDownload(id: string): Promise<void> {
+  await invoke<void>("command_cancel_download", { id });
+}
+
 export async function startNativeRomDownload(
   id: string,
   romId: number,

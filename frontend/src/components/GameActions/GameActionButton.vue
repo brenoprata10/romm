@@ -185,6 +185,15 @@ onMounted(() => {
   }
 });
 
+function cancelDownload(): void {
+  const download = activeDownload.value;
+  if (!download) return;
+
+  void nativeDownloads.cancelDownload(download.id).catch(() => {
+    console.error("[download] Could not cancel the native ROM download.");
+  });
+}
+
 const enumStatus = computed<RomUserStatus | null>(
   () => props.rom.rom_user?.status ?? null,
 );
@@ -617,6 +626,7 @@ function onClick(e: MouseEvent) {
     :cancel-label="t('common.cancel')"
     :size="downloadProgressSize"
     :width="downloadProgressWidth"
+    @cancel="cancelDownload"
   />
 
   <!-- Plain action: direct click, or a real anchor for a linked launch. -->

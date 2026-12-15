@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
+import { RTooltip } from "@/lib";
 import { formatBytes } from "@/utils";
 
 interface Props {
@@ -18,7 +19,9 @@ const props = withDefaults(defineProps<Props>(), {
   size: "default",
   width: undefined,
 });
-const cancelHovered = ref(false);
+const emit = defineEmits<{
+  cancel: [];
+}>();
 
 const percentage = computed(() =>
   Math.max(0, Math.min(100, Math.round(props.progress || 0))),
@@ -75,28 +78,20 @@ const widthStyle = computed(() => ({
         {{ amountLabel }}
       </span>
     </div>
-    <div
-      class="r-download-action__cancel-zone"
-      @mouseenter="cancelHovered = true"
-      @mouseleave="cancelHovered = false"
-    >
+    <div class="r-download-action__cancel-zone">
       <button
         type="button"
         class="r-download-action__cancel"
         :aria-label="cancelLabel"
-        :title="cancelLabel"
-        disabled
+        @click="emit('cancel')"
       >
         <span class="r-download-action__xmark" aria-hidden="true" />
       </button>
-    </div>
-    <div
-      class="r-download-action__cancel-overlay"
-      :class="{ 'r-download-action__cancel-overlay--visible': cancelHovered }"
-      aria-hidden="true"
-    >
-      <span class="r-download-action__xmark" />
-      <span>{{ cancelLabel }}</span>
+      <RTooltip
+        activator="parent"
+        :text="`${cancelLabel} ${label}`"
+        location="top"
+      />
     </div>
   </div>
 </template>
@@ -205,20 +200,21 @@ const widthStyle = computed(() => ({
   inset-block: 0;
   inset-inline-end: 2px;
   display: grid;
-  width: 22px;
+  width: 28px;
   place-items: center;
 }
 
 .r-download-action__cancel {
   display: grid;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 4px;
   place-items: center;
   border: 1px solid var(--r-color-border);
   border-radius: var(--r-radius-pill);
   background: var(--r-color-surface);
   color: var(--r-color-fg-muted);
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .r-download-action__xmark {
@@ -246,60 +242,10 @@ const widthStyle = computed(() => ({
   transform: translate(-50%, -50%) rotate(-45deg);
 }
 
-.r-download-action--small .r-download-action__cancel {
-  width: 14px;
-  height: 14px;
-}
-
 .r-download-action--small .r-download-action__xmark {
   width: 7px;
   height: 7px;
   flex-basis: 7px;
-}
-
-.r-download-action__cancel-overlay {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border-radius: inherit;
-  background: var(--r-color-danger);
-  color: white;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms var(--r-motion-ease-out);
-}
-
-.r-download-action__cancel-overlay .r-download-action__xmark {
-  width: 10px;
-  height: 10px;
-  flex-basis: 10px;
-}
-
-.r-download-action__cancel-overlay .r-download-action__xmark::before,
-.r-download-action__cancel-overlay .r-download-action__xmark::after {
-  height: 1.75px;
-}
-
-.r-download-action__cancel-overlay--visible {
-  opacity: 1;
-}
-
-.r-download-action__cancel-overlay > span:last-child {
-  font-size: 13px;
-  font-weight: var(--r-font-weight-semibold);
-  line-height: 1;
-}
-
-.r-download-action--small .r-download-action__cancel-overlay > span:last-child {
-  font-size: 11px;
-}
-
-.r-download-action--large .r-download-action__cancel-overlay > span:last-child {
-  font-size: 14px;
 }
 
 @keyframes download-action-sheen {
@@ -315,7 +261,6 @@ const widthStyle = computed(() => ({
   .r-download-action__fill,
   .r-download-action__fill--indeterminate,
   .r-download-action__sheen,
-  .r-download-action__cancel-overlay,
   .r-download-action__amount {
     animation: none;
     transition: none;

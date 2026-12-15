@@ -8,6 +8,7 @@ const desktop = vi.hoisted(() => ({ value: true }));
 const isNativeRomDownloaded = vi.fn(
   (_fileName: string, _platformSlug: string) => Promise.resolve(false),
 );
+const cancelNativeRomDownload = vi.fn((_id: string) => Promise.resolve());
 const startNativeRomDownload = vi.fn(
   (
     _id: string,
@@ -20,6 +21,7 @@ vi.mock("@/services/desktopServer", () => ({
   isRommateDesktop: () => desktop.value,
 }));
 vi.mock("@/services/tauriDownloads", () => ({
+  cancelNativeRomDownload,
   isNativeRomDownloaded,
   startNativeRomDownload,
 }));
@@ -40,6 +42,7 @@ describe("native ROM downloads", () => {
     setActivePinia(createPinia());
     desktop.value = true;
     isNativeRomDownloaded.mockReset().mockResolvedValue(false);
+    cancelNativeRomDownload.mockReset().mockResolvedValue();
     startNativeRomDownload.mockReset().mockResolvedValue();
   });
 
@@ -54,11 +57,9 @@ describe("native ROM downloads", () => {
 
   it("updates progress and marks the ROM local when finished", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
-    startNativeRomDownload.mockImplementation(
-      async (_id, _romId, onEvent) => {
-        emit = onEvent;
-      },
-    );
+    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+      emit = onEvent;
+    });
     const store = useNativeDownloadsStore();
     const pending = store.downloadRom(rom());
 
@@ -90,11 +91,9 @@ describe("native ROM downloads", () => {
 
   it("clears failed downloads and rejects with the native error", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
-    startNativeRomDownload.mockImplementation(
-      async (_id, _romId, onEvent) => {
-        emit = onEvent;
-      },
-    );
+    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+      emit = onEvent;
+    });
     const store = useNativeDownloadsStore();
     const pending = store.downloadRom(rom());
 
@@ -107,6 +106,45 @@ describe("native ROM downloads", () => {
     await expect(pending).rejects.toThrow("native download failed");
     expect(store.downloads["snes/game.sfc"]).toBeUndefined();
     expect(store.localFiles["snes/game.sfc"]).toBe(false);
+  });
+
+  it("waits until the native stream starts before cancelling", async () => {
+    let emit: ((event: NativeDownloadEvent) => void) | undefined;
+    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+      emit = onEvent;
+    });
+    const store = useNativeDownloadsStore();
+    const pending = store.downloadRom(rom());
+
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledOnce(),
+    );
+    const id = store.downloads["snes/game.sfc"]?.id;
+    expect(id).toBeTruthy();
+
+    await store.cancelDownload(id!);
+    expect(cancelNativeRomDownload).not.toHaveBeenCalled();
+
+    emit?.({ event: "started", id: id! });
+    expect(cancelNativeRomDownload).toHaveBeenCalledWith(id);
+
+    emit?.({ event: "cancelled", id: id! });
+    await expect(pending).resolves.toBeUndefined();
+  });
+
+  it("requests cancellation immediately once the native stream has started", async () => {
+    const store = useNativeDownloadsStore();
+    store.downloads["snes/game.sfc"] = {
+      id: "download-1",
+      event: "started",
+      downloaded: 0,
+      progress: 0,
+      speed: 0,
+    };
+
+    await store.cancelDownload("download-1");
+
+    expect(cancelNativeRomDownload).toHaveBeenCalledWith("download-1");
   });
 
   it("does not invoke native commands in a browser", async () => {

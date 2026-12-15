@@ -17,6 +17,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 const {
+  cancelNativeRomDownload,
   isNativeRomDownloaded,
   openNativeDownloadDirectory,
   startNativeRomDownload,
@@ -31,13 +32,11 @@ describe("Tauri ROM downloads", () => {
   it("checks the local path through the Tauri command", async () => {
     harness.invoke.mockResolvedValue(true);
 
-    await expect(
-      isNativeRomDownloaded("game.sfc", "snes"),
-    ).resolves.toBe(true);
-    expect(harness.invoke).toHaveBeenCalledWith(
-      "command_is_file_downloaded",
-      { fileName: "game.sfc", platformSlug: "snes" },
-    );
+    await expect(isNativeRomDownloaded("game.sfc", "snes")).resolves.toBe(true);
+    expect(harness.invoke).toHaveBeenCalledWith("command_is_file_downloaded", {
+      fileName: "game.sfc",
+      platformSlug: "snes",
+    });
   });
 
   it("opens the ROM platform's download directory", async () => {
@@ -47,6 +46,14 @@ describe("Tauri ROM downloads", () => {
       "command_open_download_directory",
       { platformSlug: "snes" },
     );
+  });
+
+  it("cancels a native ROM download by its ID", async () => {
+    await cancelNativeRomDownload("download-1");
+
+    expect(harness.invoke).toHaveBeenCalledWith("command_cancel_download", {
+      id: "download-1",
+    });
   });
 
   it("starts a ROM download and forwards channel events", async () => {

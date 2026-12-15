@@ -1,9 +1,12 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
+import { RTooltip } from "@/lib";
 import DownloadProgressAction from "./DownloadProgressAction.vue";
 
 function mountProgress(
-  overrides: Partial<InstanceType<typeof DownloadProgressAction>["$props"]> = {},
+  overrides: Partial<
+    InstanceType<typeof DownloadProgressAction>["$props"]
+  > = {},
 ) {
   return mount(DownloadProgressAction, {
     props: {
@@ -14,7 +17,7 @@ function mountProgress(
       cancelLabel: "Cancel",
       ...overrides,
     },
-    global: { stubs: { RIcon: true } },
+    global: { stubs: { RIcon: true, RTooltip: true } },
   });
 }
 
@@ -30,12 +33,12 @@ describe("DownloadProgressAction", () => {
     const meter = wrapper.get('[role="progressbar"]');
 
     expect(meter.attributes("aria-valuenow")).toBe("37");
-    expect(meter.attributes("aria-valuetext")).toBe(
-      "37%, 623 MB of 1.35 GB",
-    );
+    expect(meter.attributes("aria-valuetext")).toBe("37%, 623 MB of 1.35 GB");
     const action = wrapper.get(".r-download-action");
     expect(action.attributes("style")).toContain("--download-progress: 37%");
-    expect(action.attributes("style")).toContain("--download-action-width: 104px");
+    expect(action.attributes("style")).toContain(
+      "--download-action-width: 104px",
+    );
     expect(wrapper.get(".r-download-action__amount").text()).toBe(
       "623 MB / 1.35 GB",
     );
@@ -51,37 +54,21 @@ describe("DownloadProgressAction", () => {
 
     expect(meter.attributes("aria-valuenow")).toBeUndefined();
     expect(meter.attributes("aria-busy")).toBe("true");
-    expect(
-      wrapper.get(".r-download-action__fill").classes(),
-    ).toContain("r-download-action__fill--indeterminate");
-  });
-
-  it("keeps the integrated cancel action disabled until cancellation is implemented", () => {
-    const cancel = mountProgress().get(".r-download-action__cancel");
-
-    expect(cancel.attributes()).toHaveProperty("disabled");
-    expect(cancel.attributes("aria-label")).toBe("Cancel");
-  });
-
-  it("only fades in the red cancel state while hovering the X container", async () => {
-    const wrapper = mountProgress();
-    const overlay = wrapper.get(".r-download-action__cancel-overlay");
-
-    expect(
-      overlay.classes(),
-    ).not.toContain("r-download-action__cancel-overlay--visible");
-    await wrapper.get(".r-download-action__meter").trigger("mouseenter");
-    expect(
-      overlay.classes(),
-    ).not.toContain("r-download-action__cancel-overlay--visible");
-
-    await wrapper.get(".r-download-action__cancel-zone").trigger("mouseenter");
-    expect(overlay.classes()).toContain(
-      "r-download-action__cancel-overlay--visible",
+    expect(wrapper.get(".r-download-action__fill").classes()).toContain(
+      "r-download-action__fill--indeterminate",
     );
-    await wrapper.get(".r-download-action__cancel-zone").trigger("mouseleave");
-    expect(
-      overlay.classes(),
-    ).not.toContain("r-download-action__cancel-overlay--visible");
+  });
+
+  it("emits cancel when the integrated cancel action is clicked", async () => {
+    const wrapper = mountProgress();
+    const cancel = wrapper.get(".r-download-action__cancel");
+
+    expect(cancel.attributes("disabled")).toBeUndefined();
+    expect(cancel.attributes("aria-label")).toBe("Cancel");
+    expect(wrapper.findComponent(RTooltip).props("text")).toBe(
+      "Cancel Download",
+    );
+    await cancel.trigger("click");
+    expect(wrapper.emitted("cancel")).toHaveLength(1);
   });
 });

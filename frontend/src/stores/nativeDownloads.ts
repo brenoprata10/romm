@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { isRommateDesktop } from "@/services/desktopServer";
 import {
+  cancelNativeRomDownload,
   isNativeRomDownloaded,
   startNativeRomDownload,
   type NativeDownloadEvent,
@@ -24,13 +25,17 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const downloads = ref<Record<string, NativeRomDownload>>({});
   const checks = new Map<string, Promise<boolean>>();
   const activeDownloads = new Map<string, Promise<void>>();
+  const pendingCancellations = new Set<string>();
   let nextDownloadId = 0;
 
   function fileKey(rom: SimpleRom): string {
     return `${rom.platform_fs_slug}/${rom.fs_name}`;
   }
 
-  async function checkLocalFile(rom: SimpleRom, force = false): Promise<boolean> {
+  async function checkLocalFile(
+    rom: SimpleRom,
+    force = false,
+  ): Promise<boolean> {
     if (!isRommateDesktop()) return false;
 
     const key = fileKey(rom);
@@ -68,6 +73,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     key: string,
     event: Extract<NativeDownloadEvent, { event: "finished" | "cancelled" }>,
   ) {
+    pendingCancellations.delete(event.id);
     delete downloads.value[key];
     localFiles.value[key] = event.event === "finished";
     localFileCheckedAt.value[key] = Date.now();
@@ -83,6 +89,18 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     const active = activeDownloads.get(fileKey(rom));
     if (active) return active;
     return startDownload(rom);
+  }
+
+  function cancelDownload(id: string): Promise<void> {
+    const download = Object.values(downloads.value).find(
+      (activeDownload) => activeDownload.id === id,
+    );
+    if (!download) return Promise.resolve();
+    if (download.event === "waiting") {
+      pendingCancellations.add(id);
+      return Promise.resolve();
+    }
+    return cancelNativeRomDownload(id);
   }
 
   function startDownload(rom: SimpleRom): Promise<void> {
@@ -136,6 +154,16 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           progress: 0,
           speed: 0,
         };
+        if (
+          event.event === "started" &&
+          pendingCancellations.delete(downloadId)
+        ) {
+          void cancelNativeRomDownload(downloadId).catch(() => {
+            console.error(
+              "[download] Could not cancel the native ROM download.",
+            );
+          });
+        }
         return;
       }
 
@@ -157,6 +185,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       }
 
       delete downloads.value[key];
+      pendingCancellations.delete(downloadId);
       localFiles.value[key] = false;
       localFileCheckedAt.value[key] = Date.now();
       rejectOnce(new Error("The native download failed."));
@@ -166,11 +195,10 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       (error: unknown) => {
         if (settled) return;
         delete downloads.value[key];
+        pendingCancellations.delete(downloadId);
         localFiles.value[key] = false;
         localFileCheckedAt.value[key] = Date.now();
-        rejectOnce(
-          error instanceof Error ? error : new Error(String(error)),
-        );
+        rejectOnce(error instanceof Error ? error : new Error(String(error)));
       },
     );
 
@@ -182,5 +210,6 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     downloads,
     checkLocalFile,
     downloadRom,
+    cancelDownload,
   };
 });

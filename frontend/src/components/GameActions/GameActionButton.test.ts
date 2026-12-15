@@ -25,6 +25,7 @@ const nativeDownloadState = vi.hoisted(() => ({
     }
   >,
   checkLocalFile: vi.fn(),
+  cancelDownload: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("vue-i18n");
@@ -103,6 +104,7 @@ beforeEach(() => {
   nativeDownloadState.localFiles = {};
   nativeDownloadState.downloads = {};
   nativeDownloadState.checkLocalFile.mockReset();
+  nativeDownloadState.cancelDownload.mockReset().mockResolvedValue();
   playDownloadedLocally.mockReset();
 });
 
@@ -214,7 +216,7 @@ describe("GameActionButton: launch links", () => {
     expect(wrapper.get(".r-game-btn__label").text()).toBe("rom.download");
   });
 
-  it("replaces Download with byte progress and an integrated cancel affordance", () => {
+  it("replaces Download with byte progress and cancels the active download", async () => {
     desktop.value = true;
     nativeDownloadState.downloads["/Game"] = {
       id: "download-1",
@@ -233,14 +235,16 @@ describe("GameActionButton: launch links", () => {
     expect(wrapper.get(".r-download-action__amount").text()).toBe(
       "512 B / 1 KB",
     );
-    expect(
-      wrapper.get(".r-download-action").attributes("style"),
-    ).toContain("--download-action-width: 15rem");
-    expect(wrapper.get(".r-download-action__cancel").attributes())
-      .toHaveProperty("disabled");
-    expect(
-      wrapper.get(".r-download-action__cancel").attributes("aria-label"),
-    ).toBe("common.cancel");
+    expect(wrapper.get(".r-download-action").attributes("style")).toContain(
+      "--download-action-width: 15rem",
+    );
+    const cancel = wrapper.get(".r-download-action__cancel");
+    expect(cancel.attributes("disabled")).toBeUndefined();
+    expect(cancel.attributes("aria-label")).toBe("common.cancel");
+    await cancel.trigger("click");
+    expect(nativeDownloadState.cancelDownload).toHaveBeenCalledWith(
+      "download-1",
+    );
   });
 
   it("replaces the download action with local RetroArch play when present", () => {
