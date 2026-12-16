@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3";
+import { expect, within } from "storybook/test";
+import { h } from "vue";
 import DownloadProgressAction from "./DownloadProgressAction.vue";
 
 const meta = {
@@ -33,5 +35,29 @@ export const Starting: Story = {
     progress: 0,
     downloaded: 0,
     indeterminate: true,
+  },
+};
+
+export const NarrowPortraitCover: Story = {
+  args: { width: 220 },
+  render: (args) => ({
+    setup: () => () =>
+      h(
+        "div",
+        {
+          "data-testid": "portrait-cover",
+          style: { width: "140px" },
+        },
+        [h(DownloadProgressAction, args)],
+      ),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const cover = canvas.getByTestId("portrait-cover");
+    const progress = canvas.getByRole("progressbar");
+
+    await expect(progress.getBoundingClientRect().width).toBeLessThanOrEqual(
+      cover.getBoundingClientRect().width,
+    );
   },
 };

@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RTooltip } from "@/lib";
 import DownloadProgressAction from "./DownloadProgressAction.vue";
 
@@ -7,6 +7,7 @@ function mountProgress(
   overrides: Partial<
     InstanceType<typeof DownloadProgressAction>["$props"]
   > = {},
+  attrs: Record<string, unknown> = {},
 ) {
   return mount(DownloadProgressAction, {
     props: {
@@ -17,6 +18,7 @@ function mountProgress(
       cancelLabel: "Cancel",
       ...overrides,
     },
+    attrs,
     global: { stubs: { RIcon: true, RTooltip: true } },
   });
 }
@@ -59,8 +61,9 @@ describe("DownloadProgressAction", () => {
     );
   });
 
-  it("emits cancel when the integrated cancel action is clicked", async () => {
-    const wrapper = mountProgress();
+  it("cancels without bubbling the click to card navigation", async () => {
+    const parentClick = vi.fn();
+    const wrapper = mountProgress({}, { onClick: parentClick });
     const cancel = wrapper.get(".r-download-action__cancel");
 
     expect(cancel.attributes("disabled")).toBeUndefined();
@@ -68,7 +71,11 @@ describe("DownloadProgressAction", () => {
     expect(wrapper.findComponent(RTooltip).props("text")).toBe(
       "Cancel Download",
     );
-    await cancel.trigger("click");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    cancel.element.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
     expect(wrapper.emitted("cancel")).toHaveLength(1);
+    expect(parentClick).not.toHaveBeenCalled();
   });
 });

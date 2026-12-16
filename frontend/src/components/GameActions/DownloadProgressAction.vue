@@ -83,7 +83,7 @@ const widthStyle = computed(() => ({
         type="button"
         class="r-download-action__cancel"
         :aria-label="cancelLabel"
-        @click="emit('cancel')"
+        @click.prevent.stop="emit('cancel')"
       >
         <span class="r-download-action__xmark" aria-hidden="true" />
       </button>
@@ -101,6 +101,7 @@ const widthStyle = computed(() => ({
   position: relative;
   display: inline-flex;
   width: var(--download-action-width, 152px);
+  max-width: 100%;
   height: 44px;
   flex: 0 0 auto;
   overflow: hidden;
