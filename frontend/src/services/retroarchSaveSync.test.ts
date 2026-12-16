@@ -155,6 +155,16 @@ describe("RetroArch device save sync", () => {
         slot: "autosave",
         sessionId: 41,
         overwrite: false,
+        savesToUpload: [
+          expect.objectContaining({
+            saveFile: expect.objectContaining({
+              name: "Banjo-Kazooie.srm",
+            }),
+            screenshotFile: expect.objectContaining({
+              name: "Banjo-Kazooie.png",
+            }),
+          }),
+        ],
       }),
     );
     expect(mocks.completeSession).toHaveBeenCalledWith(41, {
@@ -162,6 +172,88 @@ describe("RetroArch device save sync", () => {
       operations_failed: 0,
     });
     expect(launchGame).toHaveBeenCalledOnce();
+  });
+
+  it("downloads a cloud save before the first local launch", async () => {
+    localFiles = [null, localSave([9]), localSave([9])];
+    const order: string[] = [];
+    mocks.invoke.mockReset().mockImplementation((command: string) => {
+      if (command === "command_read_local_save_file") {
+        return Promise.resolve(localFiles.shift() ?? null);
+      }
+      if (command === "command_write_local_save_file") order.push("write");
+      return Promise.resolve(undefined);
+    });
+    mocks.negotiate.mockResolvedValueOnce({
+      data: {
+        session_id: 46,
+        operations: [operation("download", { save_id: 99 })],
+      },
+    });
+    mocks.downloadSave.mockImplementationOnce(() => {
+      order.push("download");
+      return Promise.resolve({ data: new Uint8Array([9]).buffer });
+    });
+    const launchGame = vi.fn(() => {
+      order.push("launch");
+      return Promise.resolve();
+    });
+
+    await syncRetroarchSaveAndPlay({
+      rom: ROM,
+      userId: 5,
+      emulator: "snes9x",
+      launch: launchGame,
+    });
+
+    expect(mocks.negotiate).toHaveBeenCalledWith(
+      expect.objectContaining({ saves: [], restoreUnlisted: true }),
+    );
+    expect(order).toEqual(["download", "write", "launch"]);
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "command_write_local_save_file",
+      expect.objectContaining({ extension: "srm", bytes: [9] }),
+    );
+    expect(mocks.uploadSaves).not.toHaveBeenCalled();
+    expect(mocks.completeSession).toHaveBeenCalledWith(46, {
+      operations_completed: 1,
+      operations_failed: 0,
+    });
+  });
+
+  it("uploads a local save before launching when RomM lacks it", async () => {
+    localFiles = [localSave([1]), localSave([1])];
+    const order: string[] = [];
+    mocks.negotiate.mockResolvedValueOnce({
+      data: {
+        session_id: 47,
+        operations: [operation("upload")],
+      },
+    });
+    mocks.uploadSaves.mockImplementationOnce(() => {
+      order.push("upload");
+      return Promise.resolve([{ status: "fulfilled", value: { id: 100 } }]);
+    });
+    const launchGame = vi.fn(() => {
+      order.push("launch");
+      return Promise.resolve();
+    });
+
+    await syncRetroarchSaveAndPlay({
+      rom: ROM,
+      userId: 5,
+      emulator: "snes9x",
+      launch: launchGame,
+    });
+
+    expect(order).toEqual(["upload", "launch"]);
+    expect(mocks.uploadSaves).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 47, overwrite: true }),
+    );
+    expect(mocks.completeSession).toHaveBeenCalledWith(47, {
+      operations_completed: 1,
+      operations_failed: 0,
+    });
   });
 
   it("reports local play time in the completed device-sync session", async () => {
@@ -199,36 +291,80 @@ describe("RetroArch device save sync", () => {
     );
   });
 
-  it("reports play time when the post-play upload races with a cloud save", async () => {
+  it("reconciles a cloud update that races with a post-play upload", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-15T20:00:00.000Z"));
-    localFiles = [localSave([1]), localSave([2], "2026-12-15T20:00:02Z")];
+    localFiles = [
+      localSave([1]),
+      localSave([2], "2026-12-15T20:00:02Z"),
+      localSave([9], "2026-12-15T20:00:03Z"),
+    ];
+    mocks.negotiate
+      .mockResolvedValueOnce({
+        data: { session_id: 41, operations: [] },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          session_id: 48,
+          operations: [
+            operation("conflict", {
+              save_id: 99,
+              server_updated_at: "2026-12-15T20:00:03Z",
+            }),
+          ],
+        },
+      });
     mocks.uploadSaves.mockResolvedValueOnce([
       {
         status: "rejected",
         reason: { response: { status: 409 } },
       },
     ]);
+    mocks.downloadSave.mockResolvedValueOnce({
+      data: new Uint8Array([9]).buffer,
+    });
+    mocks.getRom
+      .mockResolvedValueOnce({
+        data: {
+          user_saves: [
+            { id: 99, updated_at: "2026-12-15T20:00:03Z", file_size_bytes: 1 },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({ data: { user_saves: [] } });
     const launchGame = vi.fn(() => {
       vi.setSystemTime(new Date("2026-12-15T20:00:02.500Z"));
       return Promise.resolve();
     });
 
     try {
-      await expect(
-        syncRetroarchSaveAndPlay({
-          rom: ROM,
-          userId: 5,
-          recordPlaySession: true,
-          emulator: "snes9x",
-          launch: launchGame,
-        }),
-      ).rejects.toMatchObject({ kind: "retroarchSaveConflict" });
+      await syncRetroarchSaveAndPlay({
+        rom: ROM,
+        userId: 5,
+        recordPlaySession: true,
+        emulator: "snes9x",
+        launch: launchGame,
+      });
     } finally {
       vi.useRealTimers();
     }
 
-    expect(mocks.uploadArchivedSave).toHaveBeenCalledOnce();
+    expect(mocks.uploadArchivedSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        capturedAt: new Date("2026-12-15T20:00:02Z"),
+        bytes: new Uint8Array([2]),
+      }),
+    );
+    expect(mocks.downloadSave).toHaveBeenCalledWith({
+      saveId: 99,
+      deviceId: "device-1",
+      sessionId: 48,
+      optimistic: false,
+    });
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "command_write_local_save_file",
+      expect.objectContaining({ extension: "srm", bytes: [9] }),
+    );
     expect(mocks.completeSession).toHaveBeenCalledWith(
       41,
       expect.objectContaining({
@@ -241,6 +377,10 @@ describe("RetroArch device save sync", () => {
         ],
       }),
     );
+    expect(mocks.completeSession).toHaveBeenCalledWith(48, {
+      operations_completed: 1,
+      operations_failed: 0,
+    });
   });
 
   it("keeps both versions and launches the newer local save", async () => {

@@ -376,6 +376,7 @@ async function archiveLocalSave(
 
 interface SyncSession {
   rom: RetroarchRom;
+  userId: number;
   emulator: string;
   deviceId: string;
   sessionId: number;
@@ -593,6 +594,37 @@ async function applySyncOperations(
   return local;
 }
 
+/** Re-negotiates a post-play 409 against the cloud version that caused it. */
+async function reconcilePostPlayConflict(
+  session: SyncSession,
+  local: LocalRetroarchSave,
+): Promise<void> {
+  const negotiation = await negotiateDeviceSync(
+    session.deviceId,
+    session.rom,
+    session.userId,
+    session.emulator,
+    local,
+  );
+  const retrySession: SyncSession = {
+    ...session,
+    deviceId: negotiation.deviceId,
+    sessionId: negotiation.sessionId,
+  };
+  const progress: SyncProgress = { completed: 0, failed: 0 };
+
+  try {
+    await applySyncOperations(
+      negotiation.operations,
+      retrySession,
+      progress,
+      local,
+    );
+  } finally {
+    await completeDeviceSync(retrySession.sessionId, progress, undefined);
+  }
+}
+
 function playSessionEntry(
   romId: number,
   start: Date,
@@ -650,10 +682,10 @@ async function syncSaveAfterPlay(
   session: SyncSession,
   atLaunch: LocalRetroarchSave | null,
   progress: SyncProgress,
-): Promise<void> {
+): Promise<LocalRetroarchSave | null> {
   try {
     const after = await readLocalSave(session.rom.id);
-    if (!saveChangedSinceLaunch(atLaunch, after)) return;
+    if (!saveChangedSinceLaunch(atLaunch, after)) return null;
 
     try {
       await uploadLocalSave({
@@ -665,16 +697,11 @@ async function syncSaveAfterPlay(
         overwrite: false,
       });
       progress.completed++;
+      return null;
     } catch (error) {
       if (!isConflictError(error)) throw error;
-      await archiveLocalSave(
-        session.rom,
-        session.emulator,
-        session.deviceId,
-        after,
-      );
       progress.failed++;
-      throw saveConflictError();
+      return after;
     }
   } catch (error) {
     if ((error as Error & { kind?: string }).kind) throw error;
@@ -731,12 +758,14 @@ export async function syncRetroarchSaveAndPlay({
   );
   const session: SyncSession = {
     rom,
+    userId,
     emulator,
     deviceId: negotiation.deviceId,
     sessionId: negotiation.sessionId,
   };
   const progress: SyncProgress = { completed: 0, failed: 0 };
   let playSession: SyncPlaySessionEntry | undefined;
+  let sessionCompleted = false;
 
   try {
     local = await applySyncOperations(
@@ -751,9 +780,22 @@ export async function syncRetroarchSaveAndPlay({
       recordPlaySession,
       progress,
     );
-    await syncSaveAfterPlay(session, local, progress);
+    const racedSave = await syncSaveAfterPlay(session, local, progress);
+    if (racedSave) {
+      // The next negotiation must not overlap the session that saw the 409.
+      await completeDeviceSync(session.sessionId, progress, playSession);
+      sessionCompleted = true;
+      try {
+        await reconcilePostPlayConflict(session, racedSave);
+      } catch (error) {
+        await archiveLocalSave(rom, emulator, session.deviceId, racedSave);
+        throw error;
+      }
+    }
   } finally {
-    await completeDeviceSync(session.sessionId, progress, playSession);
+    if (!sessionCompleted) {
+      await completeDeviceSync(session.sessionId, progress, playSession);
+    }
   }
 }
 
