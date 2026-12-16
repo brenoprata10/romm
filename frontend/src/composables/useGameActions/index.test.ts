@@ -16,8 +16,11 @@ const confirmFn = vi.fn();
 const startScan = vi.fn(() => true);
 const snackbarInfo = vi.fn();
 const snackbarError = vi.fn();
+const snackbarWarning = vi.fn();
 const probeFormatDownload = vi.fn();
 const downloadRom = vi.fn();
+const refetchRom = vi.fn();
+const refreshContinuePlayingRoms = vi.fn();
 const desktop = { value: false };
 const startNativeDownload = vi.fn();
 const playDownloadedRom = vi.fn();
@@ -32,6 +35,7 @@ const retroarchSupported = { value: true };
 const retroarchSetupFailure = {
   value: null as { kind: "core-missing"; core: string } | null,
 };
+const retroarchSaveConflict = { value: false };
 const getRetroarchSetupFailure = vi.fn(
   (_error: unknown) => retroarchSetupFailure.value,
 );
@@ -78,7 +82,19 @@ vi.mock("@/services/desktopServer", () => ({
 vi.mock("@/services/retroarch", () => ({
   canPlayWithRetroArch: () => retroarchSupported.value,
   getRetroarchSetupFailure: (error: unknown) => getRetroarchSetupFailure(error),
-  playDownloadedRom: (rom: SimpleRom) => playDownloadedRom(rom),
+  isRetroarchSaveConflict: () => retroarchSaveConflict.value,
+  isRetroarchSaveUploadFailure: (error: unknown) =>
+    Boolean(
+      error &&
+        typeof error === "object" &&
+        "kind" in error &&
+        error.kind === "retroarchSaveUploadFailed",
+    ),
+  playDownloadedRom: (
+    rom: SimpleRom,
+    userId: number | null,
+    recordPlaySession: boolean,
+  ) => playDownloadedRom(rom, userId, recordPlaySession),
 }));
 vi.mock("@/services/tauriDownloads", () => ({
   openNativeDownloadDirectory: (platformSlug: string) =>
@@ -97,7 +113,7 @@ const deviceInstall = {
 };
 
 vi.mock("@/stores/auth", () => ({
-  default: () => ({ scopes: authScopes }),
+  default: () => ({ scopes: authScopes, user: { id: 7 } }),
 }));
 vi.mock("@/stores/heartbeat", () => ({
   default: () => ({ value: { DEVICE_INSTALL: deviceInstall } }),
@@ -178,6 +194,8 @@ vi.mock("@/composables/useConfirm", () => ({
 vi.mock("@/composables/useRomSync", () => ({
   useRomSync: () => ({
     syncCachedRom: vi.fn(),
+    refetchRom,
+    refreshContinuePlayingRoms,
     applyRomWrite: vi.fn(),
     refreshAfterUserStateChange: vi.fn(),
     refreshIfOrderedBy: vi.fn(),
@@ -191,6 +209,7 @@ vi.mock("@/composables/useSnackbar", () => ({
     success: vi.fn(),
     error: snackbarError,
     info: snackbarInfo,
+    warning: snackbarWarning,
   }),
 }));
 vi.mock("@/composables/useViewTransition", () => ({
@@ -215,6 +234,8 @@ beforeEach(() => {
   desktop.value = false;
   startNativeDownload.mockReset().mockResolvedValue(undefined);
   playDownloadedRom.mockReset().mockResolvedValue(undefined);
+  refetchRom.mockReset().mockResolvedValue(null);
+  refreshContinuePlayingRoms.mockReset().mockResolvedValue([]);
   probeFormatDownload.mockReset();
   downloadRom.mockReset();
   clipboardCopy.mockReset();
@@ -228,6 +249,7 @@ beforeEach(() => {
   canPlayNative.value = false;
   retroarchSupported.value = true;
   retroarchSetupFailure.value = null;
+  retroarchSaveConflict.value = false;
   getRetroarchSetupFailure
     .mockReset()
     .mockImplementation(() => retroarchSetupFailure.value);
@@ -812,10 +834,14 @@ describe("useGameActions native ROM actions", () => {
 
   it("launches a downloaded ROM through RetroArch", async () => {
     const rom = romWithStatus();
+    authScopes.push("roms.user.write");
+    playDownloadedRom.mockResolvedValueOnce(true);
 
     await useGameActions(() => rom).playDownloadedLocally();
 
-    expect(playDownloadedRom).toHaveBeenCalledWith(rom);
+    expect(playDownloadedRom).toHaveBeenCalledWith(rom, 7, true);
+    expect(refetchRom).toHaveBeenCalledWith(rom.id);
+    expect(refreshContinuePlayingRoms).toHaveBeenCalledOnce();
   });
 
   it("reports when the selected RetroArch core is missing", async () => {
@@ -831,6 +857,37 @@ describe("useGameActions native ROM actions", () => {
       'play.native-retroarch-core-missing:{"core":"Flycast"}',
       { icon: "mdi-alert-circle-outline", timeout: 4500 },
     );
+  });
+
+  it("warns when the cloud save changed during local play", async () => {
+    retroarchSaveConflict.value = true;
+    playDownloadedRom.mockRejectedValueOnce({
+      kind: "retroarchSaveConflict",
+    });
+
+    await useGameActions(() => romWithStatus()).playDownloadedLocally();
+
+    expect(snackbarWarning).toHaveBeenCalledWith(
+      'rom.save-conflict-detected:{"game":"Chrono Trigger"}',
+      { icon: "mdi-content-save-alert-outline", timeout: 6000 },
+    );
+    expect(refetchRom).toHaveBeenCalledWith(romWithStatus().id);
+    expect(snackbarError).not.toHaveBeenCalled();
+  });
+
+  it("reports a save upload failure separately from a launch failure", async () => {
+    playDownloadedRom.mockRejectedValueOnce({
+      kind: "retroarchSaveUploadFailed",
+      message: { detail: "upload refused" },
+    });
+
+    await useGameActions(() => romWithStatus()).playDownloadedLocally();
+
+    expect(snackbarError).toHaveBeenCalledWith(
+      'play.native-save-failed:{"name":"Chrono Trigger"}',
+      { icon: "mdi-alert-circle-outline", timeout: 6000 },
+    );
+    expect(snackbarWarning).not.toHaveBeenCalled();
   });
 
   it("offers Install only in the desktop shell for a RetroArch platform", () => {

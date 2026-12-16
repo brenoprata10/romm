@@ -72,6 +72,11 @@ export function useRomSync() {
     }
   }
 
+  /** Refetch Home's server-sorted Continue Playing row after a local launch. */
+  function refreshContinuePlayingRoms() {
+    return romsStore.refreshContinuePlayingRoms();
+  }
+
   /** Drop ROMs that have left the current view from the gallery cache and the
    * selection. Callers that delete a ROM outright must also prune Home's rows. */
   function removeCachedRoms(roms: SimpleRom[]) {
@@ -166,6 +171,7 @@ export function useRomSync() {
   return {
     syncCachedRom,
     refetchRom,
+    refreshContinuePlayingRoms,
     removeCachedRoms,
     applyRomWrite,
     refreshAfterUserStateChange,

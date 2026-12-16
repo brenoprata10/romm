@@ -1,14 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+const syncRun = vi.hoisted(() => vi.fn());
+const getRom = vi.hoisted(() => vi.fn());
 
-const { canPlayWithRetroArch, getRetroarchSetupFailure, playDownloadedRom } =
-  await import("@/services/retroarch");
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@/services/api/rom", () => ({ default: { getRom } }));
+vi.mock("@/services/retroarchSaveSync", () => ({
+  syncRetroarchSaveAndPlay: (options: unknown) => syncRun(options),
+}));
+
+const {
+  canPlayWithRetroArch,
+  getRetroarchSetupFailure,
+  isRetroarchSaveConflict,
+  isRetroarchSaveUploadFailure,
+  playDownloadedRom,
+} = await import("@/services/retroarch");
+
+const ROM = {
+  id: 7,
+  fs_name: "game.sfc",
+  fs_name_no_ext: "game",
+  platform_fs_slug: "Nintendo",
+  platform_slug: "snes",
+};
 
 describe("downloaded ROM RetroArch launch", () => {
   beforeEach(() => {
     invoke.mockReset().mockResolvedValue(undefined);
+    getRom.mockReset().mockResolvedValue({
+      data: { user_saves: [], user_channels: [] },
+    });
+    syncRun
+      .mockReset()
+      .mockImplementation(async (options: { launch: () => Promise<void> }) => {
+        await options.launch();
+        return true;
+      });
   });
 
   it("recognizes the platforms with a configured core", () => {
@@ -18,14 +47,23 @@ describe("downloaded ROM RetroArch launch", () => {
     expect(canPlayWithRetroArch("unknown-platform")).toBe(false);
   });
 
-  it("invokes the native RetroArch command with the ROM path and core", async () => {
-    await playDownloadedRom({
-      id: 7,
-      fs_name: "game.sfc",
-      platform_fs_slug: "Nintendo",
-      platform_slug: "snes",
-    });
+  it("runs device sync with the selected core before launching RetroArch", async () => {
+    await playDownloadedRom(ROM, 12, true);
 
+    const [options] = syncRun.mock.calls[0] as [
+      {
+        rom: typeof ROM;
+        userId: number;
+        recordPlaySession: boolean;
+        emulator: string;
+      },
+    ];
+    expect(options).toMatchObject({
+      rom: ROM,
+      userId: 12,
+      recordPlaySession: true,
+      emulator: "snes9x",
+    });
     expect(invoke).toHaveBeenCalledWith("command_play_retroarch_game", {
       runner: null,
       core: "snes9x",
@@ -37,28 +75,92 @@ describe("downloaded ROM RetroArch launch", () => {
 
   it("refuses to launch a platform without a configured core", async () => {
     await expect(
-      playDownloadedRom({
-        id: 7,
-        fs_name: "game.rom",
-        platform_fs_slug: "other",
-        platform_slug: "unknown-platform",
-      }),
+      playDownloadedRom(
+        { ...ROM, platform_slug: "unknown-platform" },
+        12,
+        true,
+      ),
     ).rejects.toThrow("No RetroArch core is configured");
+    expect(syncRun).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
   });
 
   it("selects the Flycast core for Dreamcast", async () => {
-    await playDownloadedRom({
-      id: 7,
-      fs_name: "game.cdi",
-      platform_fs_slug: "Dreamcast",
-      platform_slug: "dc",
-    });
+    await playDownloadedRom(
+      {
+        ...ROM,
+        fs_name: "game.cdi",
+        platform_fs_slug: "Dreamcast",
+        platform_slug: "dc",
+      },
+      12,
+      false,
+    );
 
     expect(invoke).toHaveBeenCalledWith(
       "command_play_retroarch_game",
       expect.objectContaining({ core: "flycast" }),
     );
+  });
+
+  it("launches the RetroArch core that matches the default cloud channel", async () => {
+    getRom.mockResolvedValueOnce({
+      data: {
+        user_saves: [
+          {
+            channel_id: "default-channel",
+            emulator: "mupen64plus_next",
+            slot: "autosave",
+          },
+        ],
+        user_channels: [
+          {
+            id: "default-channel",
+            is_own: true,
+            label: "default",
+            current: {
+              emulator: "mupen64plus_next",
+              save: { core: "mupen64plus_next" },
+            },
+          },
+        ],
+      },
+    });
+
+    await playDownloadedRom(
+      { ...ROM, fs_name: "game.z64", platform_slug: "n64" },
+      12,
+      true,
+    );
+
+    expect(syncRun).toHaveBeenCalledWith(
+      expect.objectContaining({ emulator: "mupen64plus_next" }),
+    );
+    expect(invoke).toHaveBeenCalledWith(
+      "command_play_retroarch_game",
+      expect.objectContaining({ core: "mupen64plus_next" }),
+    );
+  });
+
+  it("recognizes conflicts returned by the local sync flow", () => {
+    expect(isRetroarchSaveConflict({ kind: "retroarchSaveConflict" })).toBe(
+      true,
+    );
+    expect(
+      isRetroarchSaveConflict({
+        message: { kind: "retroarchSaveConflict" },
+      }),
+    ).toBe(true);
+    expect(isRetroarchSaveConflict(new Error("other failure"))).toBe(false);
+  });
+
+  it("recognizes a local save upload failure", () => {
+    expect(
+      isRetroarchSaveUploadFailure({
+        kind: "retroarchSaveUploadFailed",
+        message: { detail: "upload refused" },
+      }),
+    ).toBe(true);
   });
 
   it("recognizes structured missing-core errors", () => {

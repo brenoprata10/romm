@@ -21,6 +21,8 @@ import { isRommateDesktop } from "@/services/desktopServer";
 import {
   canPlayWithRetroArch,
   getRetroarchSetupFailure,
+  isRetroarchSaveConflict,
+  isRetroarchSaveUploadFailure,
   playDownloadedRom,
 } from "@/services/retroarch";
 import { openNativeDownloadDirectory } from "@/services/tauriDownloads";
@@ -79,8 +81,13 @@ export function useGameActions(
   const { confirmProtectedLaunch } = useUISettings();
   const clipboard = useClipboard();
   const romsStore = storeRoms();
-  const { syncCachedRom, refreshAfterUserStateChange, refreshIfOrderedBy } =
-    useRomSync();
+  const {
+    syncCachedRom,
+    refetchRom,
+    refreshContinuePlayingRoms,
+    refreshAfterUserStateChange,
+    refreshIfOrderedBy,
+  } = useRomSync();
   const auth = storeAuth();
   const heartbeat = storeHeartbeat();
   const canCreateCollection = useCan("collection.create");
@@ -404,10 +411,48 @@ export function useGameActions(
     if (!rom || !canPlayWithRetroArch(rom.platform_slug)) return;
     if (!(await confirmLaunch())) return;
 
+    const refreshLocalPlay = async () => {
+      await Promise.all([
+        refetchRom(rom.id),
+        refreshContinuePlayingRoms(),
+      ]).catch((error: unknown) => {
+        console.error(
+          "[native] Could not refresh RomM after local play:",
+          error,
+        );
+      });
+    };
+
     try {
-      await playDownloadedRom(rom);
+      await playDownloadedRom(
+        rom,
+        auth.user?.id ?? null,
+        auth.scopes.includes("roms.user.write"),
+      );
+      await refreshLocalPlay();
     } catch (error) {
-      console.error("[native] Could not start RetroArch.");
+      if (isRetroarchSaveConflict(error)) {
+        await refreshLocalPlay();
+        snackbar.warning(
+          t("rom.save-conflict-detected", {
+            game: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-content-save-alert-outline", timeout: 6000 },
+        );
+        return;
+      }
+      if (isRetroarchSaveUploadFailure(error)) {
+        await refreshLocalPlay();
+        console.error("[native] Could not sync the RetroArch save:", error);
+        snackbar.error(
+          t("play.native-save-failed", {
+            name: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-alert-circle-outline", timeout: 6000 },
+        );
+        return;
+      }
+      console.error("[native] Could not start RetroArch:", error);
       const setupFailure = getRetroarchSetupFailure(error);
       if (setupFailure?.kind === "core-missing") {
         snackbar.error(
