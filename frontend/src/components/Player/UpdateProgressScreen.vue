@@ -4,7 +4,7 @@ import rommateAppIcon from "../../../assets/rommate/rommate-app-icon.png";
 
 const props = withDefaults(
   defineProps<{
-    progress: number;
+    progress: number | null;
     phase?: string;
   }>(),
   {
@@ -13,7 +13,9 @@ const props = withDefaults(
 );
 
 const percent = computed(() =>
-  Math.max(0, Math.min(100, Math.round(props.progress))),
+  props.progress == null || !Number.isFinite(props.progress)
+    ? null
+    : Math.max(0, Math.min(100, Math.round(props.progress))),
 );
 </script>
 
@@ -38,20 +40,22 @@ const percent = computed(() =>
       class="update-screen__status"
       role="progressbar"
       :aria-label="phase"
-      :aria-valuenow="percent"
+      :aria-valuenow="percent ?? undefined"
       aria-valuemin="0"
       aria-valuemax="100"
-      :aria-valuetext="`${phase} ${percent}%`"
+      :aria-valuetext="percent == null ? phase : `${phase} ${percent}%`"
     >
       <span>{{ phase }}</span>
-      <span>{{ percent }}%</span>
+      <span v-if="percent != null">{{ percent }}%</span>
     </div>
   </main>
 </template>
 
 <style scoped>
 .update-screen {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
   display: grid;
   min-height: max(100vh, 540px);
   overflow: hidden;

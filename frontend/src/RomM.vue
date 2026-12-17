@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
+import DesktopUpdater from "@/components/AppShell/DesktopUpdater.vue";
 import { useBrowserLocale } from "@/composables/useBrowserLocale";
 import { useUserLocalStorage } from "@/composables/useUserLocalStorage";
 
@@ -71,6 +72,7 @@ watch(
       <div id="main">
         <router-view />
       </div>
+      <DesktopUpdater />
       <!-- Backend reachability strip. Mounted at the root so it covers both the
            auth layout (login/setup) and the main shell, and owns the app-wide
            connection poll + auto-recovery. -->

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import UpdateProgressScreen from "./UpdateProgressScreen.vue";
 
 const meta: Meta<typeof UpdateProgressScreen> = {
-  title: "Player/UpdateProgressScreen (desktop concept)",
+  title: "Player/UpdateProgressScreen",
   component: UpdateProgressScreen,
   parameters: {
     layout: "fullscreen",
@@ -29,5 +29,12 @@ export const Installing: Story = {
   args: {
     progress: 100,
     phase: "Installing update",
+  },
+};
+
+export const UnknownDownloadSize: Story = {
+  args: {
+    progress: null,
+    phase: "Downloading update",
   },
 };
