@@ -13,6 +13,7 @@
   "register": "Registrati",
   "register-failed": "Impossibile registrare l'utente: {error}",
   "register-success": "Utente registrato con successo",
+  "remember-this-device": "Ricorda questo dispositivo",
   "reset-failed": "Reimpostazione non riuscita",
   "reset-link-failed": "Impossibile inviare il link di reimpostazione",
   "reset-password": "Reimposta password",

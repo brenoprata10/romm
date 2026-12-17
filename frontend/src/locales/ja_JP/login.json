@@ -13,6 +13,7 @@
   "register": "登録",
   "register-failed": "ユーザーを登録できません: {error}",
   "register-success": "ユーザーを正常に登録しました",
+  "remember-this-device": "このデバイスを記憶する",
   "reset-failed": "リセットに失敗しました",
   "reset-link-failed": "リセットリンクを送信できませんでした",
   "reset-password": "パスワードをリセット",

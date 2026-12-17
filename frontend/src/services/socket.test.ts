@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { isRommateDesktop } from "@/services/desktopServer";
+import {
+  getRommProxyOrigin,
+  isRommateDesktop,
+} from "@/services/desktopServer";
 import { io } from "socket.io-client";
 
 vi.mock("@/services/desktopServer", () => ({
+  getRommProxyOrigin: vi.fn(),
   isRommateDesktop: vi.fn(),
 }));
 vi.mock("socket.io-client", () => ({ io: vi.fn() }));
@@ -15,10 +19,11 @@ describe("RomM socket transport", () => {
     vi.resetModules();
     vi.mocked(io).mockClear();
     vi.mocked(isRommateDesktop).mockReturnValue(desktop);
+    vi.mocked(getRommProxyOrigin).mockReturnValue(undefined);
 
     await import("@/services/socket");
 
-    expect(io).toHaveBeenCalledExactlyOnceWith({
+    expect(io).toHaveBeenCalledExactlyOnceWith(undefined, {
       path: "/ws/socket.io/",
       transports,
       autoConnect: false,

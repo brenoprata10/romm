@@ -32,6 +32,7 @@ import type {
   VolumeResponse,
 } from "@/__generated__";
 import api, { keepaliveHeaders } from "@/services/api";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 //
@@ -358,13 +359,16 @@ function saveAndExitKeepalive(
   claimedAt?: string | null,
 ): Promise<Response> {
   const query = claimQuery(container, claimedAt);
-  return fetch(`/api/streaming/sessions/${platform}/save-and-exit${query}`, {
-    method: "POST",
-    keepalive: true,
-    credentials: "same-origin",
-    headers: keepaliveHeaders(),
-    body: JSON.stringify({ slot, wait: false }),
-  });
+  return fetch(
+    getRommProxyUrl(`/api/streaming/sessions/${platform}/save-and-exit${query}`),
+    {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: keepaliveHeaders(),
+      body: JSON.stringify({ slot, wait: false }),
+    },
+  );
 }
 
 function releaseSessionKeepalive(
@@ -373,7 +377,7 @@ function releaseSessionKeepalive(
   claimedAt?: string | null,
 ): Promise<Response> {
   const query = claimQuery(container, claimedAt);
-  return fetch(`/api/streaming/sessions/${platform}${query}`, {
+  return fetch(getRommProxyUrl(`/api/streaming/sessions/${platform}${query}`), {
     method: "DELETE",
     keepalive: true,
     credentials: "same-origin",

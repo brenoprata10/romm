@@ -14,6 +14,7 @@ import {
   type EJSCoresMaps,
 } from "@/utils";
 import { firmwareExternalFiles } from "@/utils/playerFirmware";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 // EmulatorJS reads its whole configuration from these globals when its loader
 // script runs, and calls the callbacks back on `window` later.
@@ -191,7 +192,9 @@ export function buildEjsConfig(input: EjsConfigInput): EjsConfig {
       purpose: "play",
     }),
     EJS_biosUrl: input.bios
-      ? `/api/firmware/${input.bios.id}/content/${input.bios.file_name}`
+      ? getRommProxyUrl(
+          `/api/firmware/${input.bios.id}/content/${input.bios.file_name}`,
+        )
       : "",
     EJS_externalFiles: firmwareExternalFiles(core, input.firmware),
     EJS_player: "#game",

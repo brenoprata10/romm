@@ -30,6 +30,7 @@ const nativeDownloadState = vi.hoisted(() => ({
 
 vi.mock("vue-i18n");
 vi.mock("@/services/desktopServer", () => ({
+  getRommProxyUrl: (path: string) => path,
   isRommateDesktop: () => desktop.value,
 }));
 vi.mock("@/services/retroarch", () => ({

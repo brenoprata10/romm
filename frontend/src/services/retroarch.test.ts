@@ -4,7 +4,7 @@ const invoke = vi.hoisted(() => vi.fn());
 const syncRun = vi.hoisted(() => vi.fn());
 const getRom = vi.hoisted(() => vi.fn());
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
 vi.mock("@/services/api/rom", () => ({ default: { getRom } }));
 vi.mock("@/services/retroarchSaveSync", () => ({
   syncRetroarchSaveAndPlay: (options: unknown) => syncRun(options),

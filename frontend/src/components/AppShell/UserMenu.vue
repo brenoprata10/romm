@@ -34,6 +34,8 @@ import {
 import { ROUTES } from "@/plugins/router";
 import { refetchCSRFToken } from "@/services/api";
 import identityApi from "@/services/api/identity";
+import { clearRememberedLogin } from "@/services/desktopAuth";
+import { isRommateDesktop } from "@/services/desktopServer";
 import socket from "@/services/socket";
 import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
@@ -98,23 +100,38 @@ function showChangelog() {
 async function onLogout() {
   open.value = false;
   try {
-    const { data } = await identityApi.logout();
+    let persistentLogin:
+      | { hadToken: boolean; hadSession: boolean }
+      | undefined;
+    if (isRommateDesktop()) {
+      try {
+        persistentLogin = await clearRememberedLogin();
+      } catch (error) {
+        console.error("Could not clear the saved RomM login.", error);
+      }
+    }
+    const data =
+      persistentLogin?.hadToken && !persistentLogin.hadSession
+        ? null
+        : (await identityApi.logout()).data;
     // The socket keeps the rooms it joined as this user until it reconnects.
     socket.disconnect();
-    const oidcLogoutUrl = (data as { oidc_logout_url?: string })
+    const oidcLogoutUrl = (data as { oidc_logout_url?: string } | null)
       ?.oidc_logout_url;
     if (oidcLogoutUrl) {
       window.location.href = oidcLogoutUrl;
       return;
     }
-    await refetchCSRFToken();
-    snackbar.success(t("common.logout-success"), { icon: "mdi-check-bold" });
-    await router.push({ name: ROUTES.LOGIN });
+    if (!persistentLogin?.hadToken || persistentLogin.hadSession) {
+      await refetchCSRFToken();
+    }
     const pinia = getActivePinia() as
       { _s?: Map<string, { reset?: () => void } & StateTree> } | undefined;
     pinia?._s?.forEach((store) => {
       store.reset?.();
     });
+    snackbar.success(t("common.logout-success"), { icon: "mdi-check-bold" });
+    await router.push({ name: ROUTES.LOGIN });
   } catch (error) {
     snackbar.error(t("common.logout-error"), {
       icon: "mdi-close-circle",

@@ -13,6 +13,7 @@
   "register": "S'inscrire",
   "register-failed": "Impossible d'enregistrer l'utilisateur : {error}",
   "register-success": "Utilisateur enregistré avec succès",
+  "remember-this-device": "Mémoriser cet appareil",
   "reset-failed": "Échec de la réinitialisation",
   "reset-link-failed": "Impossible d'envoyer le lien de réinitialisation",
   "reset-password": "Réinitialiser le mot de passe",

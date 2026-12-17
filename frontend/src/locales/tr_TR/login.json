@@ -13,6 +13,7 @@
   "register": "Kayıt ol",
   "register-failed": "Kullanıcı kaydedilemedi: {error}",
   "register-success": "Kullanıcı başarıyla kaydedildi",
+  "remember-this-device": "Bu cihazı hatırla",
   "reset-failed": "Sıfırlama başarısız",
   "reset-link-failed": "Sıfırlama bağlantısı gönderilemedi",
   "reset-password": "Şifre sıfırla",

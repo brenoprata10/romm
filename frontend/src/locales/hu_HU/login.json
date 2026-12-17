@@ -13,6 +13,7 @@
   "register": "Regisztráció",
   "register-failed": "A felhasználó regisztrálása sikertelen: {error}",
   "register-success": "A felhasználó sikeresen regisztrálva",
+  "remember-this-device": "Eszköz megjegyzése",
   "reset-failed": "A visszaállítás sikertelen",
   "reset-link-failed": "A visszaállítási link küldése sikertelen",
   "reset-password": "Jelszó visszaállítása",

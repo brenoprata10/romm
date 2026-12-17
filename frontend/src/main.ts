@@ -8,6 +8,10 @@ import { ChromeLabelsKey } from "@/lib/a11y/chromeLabels";
 import { localesReady } from "@/locales";
 import { registerPlugins } from "@/plugins";
 import router from "@/plugins/router";
+import {
+  finishRememberedLogin,
+  rememberAfterLogin,
+} from "@/services/desktopAuth";
 import identityApi from "@/services/api/identity";
 import { getRommTarget, isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
@@ -120,6 +124,16 @@ async function initializeApp() {
   const desktopServerReady = await initializeDesktopServer();
   if (desktopServerReady) {
     await Promise.all([initializeData(), localesReady]);
+    const authStore = storeAuth();
+    if (authStore.user) {
+      try {
+        await finishRememberedLogin(authStore.scopes);
+      } catch (error) {
+        console.error("Could not save the RomM login for this device.", error);
+      }
+    } else {
+      rememberAfterLogin(false);
+    }
   } else {
     await localesReady;
   }

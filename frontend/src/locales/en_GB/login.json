@@ -13,6 +13,7 @@
   "register": "Register",
   "register-failed": "Unable to register user: {error}",
   "register-success": "User registered successfully",
+  "remember-this-device": "Remember this device",
   "reset-failed": "Reset failed",
   "reset-link-failed": "Could not send reset link",
   "reset-password": "Reset password",

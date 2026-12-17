@@ -13,6 +13,7 @@
   "register": "Registrarse",
   "register-failed": "Error al registrarse: {error}",
   "register-success": "Cuenta creada",
+  "remember-this-device": "Recordar este dispositivo",
   "reset-failed": "Error al restablecer",
   "reset-link-failed": "No se pudo enviar el enlace.",
   "reset-password": "Restablecer contraseña",

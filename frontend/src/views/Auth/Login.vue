@@ -10,16 +10,19 @@ import OIDCButton from "@/components/Auth/OIDCButton.vue";
 import ResetForm from "@/components/Auth/ResetForm.vue";
 import ServerCard from "@/components/Auth/Server.vue";
 import AuthCard from "@/components/shared/AuthCard.vue";
-import { RButton, RDivider, RExpandTransition } from "@/lib";
+import { RButton, RCheckbox, RDivider, RExpandTransition } from "@/lib";
 import identityApi from "@/services/api/identity";
+import { rememberAfterLogin } from "@/services/desktopAuth";
 import {
   clearRommTarget,
   getRommTarget,
   isRommateDesktop,
 } from "@/services/desktopServer";
+import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
 
 const heartbeatStore = storeHeartbeat();
+const authStore = storeAuth();
 const route = useRoute();
 const desktopApp = isRommateDesktop();
 const rommTarget = getRommTarget();
@@ -35,17 +38,22 @@ const {
 
 const forgotMode = ref(false);
 const showServerCard = ref(desktopApp && !rommTarget);
+const rememberLogin = ref(true);
 const loginFormRef = ref<InstanceType<typeof LoginForm> | null>(null);
 const oidcButtonRef = ref<InstanceType<typeof OIDCButton> | null>(null);
 
 function autoLoginWithOidc() {
   const bypassAutologin = route.query.bypass_autologin === "true";
-  if (oidcEnabled && oidcAutologin && !bypassAutologin) {
+  if (!authStore.user && oidcEnabled && oidcAutologin && !bypassAutologin) {
     oidcButtonRef.value?.login();
   }
 }
 
 onMounted(async () => {
+  if (authStore.user) {
+    return;
+  }
+
   if (desktopApp && rommTarget) {
     try {
       await identityApi.setRommTarget(rommTarget);
@@ -91,10 +99,18 @@ function switchServer() {
           v-if="!loginDisabled"
           ref="loginFormRef"
           :blocking="oidcButtonRef?.loading ?? false"
+          v-model:remember-login="rememberLogin"
           @forgot="forgotMode = true"
         />
 
         <template v-if="oidcEnabled">
+          <RCheckbox
+            v-if="desktopApp && loginDisabled"
+            v-model="rememberLogin"
+            :label="$t('login.remember-this-device')"
+            class="r-login__remember"
+            hide-details
+          />
           <RDivider v-if="!loginDisabled" class="r-login__or">
             <span>{{ $t("common.or") }}</span>
           </RDivider>
@@ -102,6 +118,7 @@ function switchServer() {
             ref="oidcButtonRef"
             :provider="oidcProvider"
             :blocking="loginFormRef?.loggingIn ?? false"
+            :remember-login="rememberLogin"
           />
         </template>
       </div>
@@ -128,5 +145,9 @@ function switchServer() {
 
 .r-login__or {
   margin: var(--r-space-3) 0;
+}
+
+.r-login__remember {
+  align-self: flex-start;
 }
 </style>

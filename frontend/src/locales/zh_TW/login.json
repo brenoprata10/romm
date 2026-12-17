@@ -13,6 +13,7 @@
   "register": "註冊",
   "register-failed": "無法註冊使用者：{error}",
   "register-success": "使用者註冊成功",
+  "remember-this-device": "記住此裝置",
   "reset-failed": "重設失敗",
   "reset-link-failed": "無法發送重設連結",
   "reset-password": "重置密碼",

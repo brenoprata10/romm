@@ -13,6 +13,7 @@
   "register": "Registrovat se",
   "register-failed": "Nelze zaregistrovat uživatele: {error}",
   "register-success": "Uživatel úspěšně zaregistrován",
+  "remember-this-device": "Zapamatovat toto zařízení",
   "reset-failed": "Resetování selhalo",
   "reset-link-failed": "Nepodařilo se odeslat odkaz pro resetování",
   "reset-password": "Resetovat heslo",

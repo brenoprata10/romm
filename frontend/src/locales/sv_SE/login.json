@@ -13,6 +13,7 @@
   "register": "Registrera",
   "register-failed": "Kunde inte registrera användaren: {error}",
   "register-success": "Användaren har registrerats",
+  "remember-this-device": "Kom ihåg den här enheten",
   "reset-failed": "Återställningen misslyckades",
   "reset-link-failed": "Kunde inte skicka återställningslänken",
   "reset-password": "Återställ lösenord",

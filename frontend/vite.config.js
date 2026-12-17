@@ -94,7 +94,7 @@ export default defineConfig(({ mode }) => {
       }),
       precompress(),
       playerIsolationHeaders(),
-      previewAssets(),
+      previewAssets({ copyToDist: tauriMode }),
       platformIconManifest(),
       trimMdiIcons(),
       vueDevtoolsEnabled && vueDevTools(),

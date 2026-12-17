@@ -13,6 +13,7 @@
   "register": "Înregistrare",
   "register-failed": "Nu s-a putut înregistra utilizatorul: {error}",
   "register-success": "Utilizator înregistrat cu succes",
+  "remember-this-device": "Ține minte acest dispozitiv",
   "reset-failed": "Resetare eșuată",
   "reset-link-failed": "Nu s-a putut trimite linkul de resetare",
   "reset-password": "Resetează parola",
