@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { syncRetroarchSaveAndPlay } from "@/services/retroarchSaveSync";
+import {
+  syncRetroarchSaveAndPlay,
+  type RetroarchChannelSave,
+} from "@/services/retroarchSaveSync";
 import romApi from "@/services/api/rom";
 import { AUTOSAVE_SLOT } from "@/services/api/save";
 
@@ -22,7 +25,14 @@ const CORES_BY_PLATFORM: Record<string, string[]> = {
   genesis: ["genesis_plus_gx", "genesis_plus_gx_wide"],
 };
 
-async function cloudAutosaveCore(romId: number): Promise<string | null> {
+interface CloudAutosaveState {
+  core: string | null;
+  channelSave: RetroarchChannelSave | null;
+}
+
+async function cloudAutosaveState(
+  romId: number,
+): Promise<CloudAutosaveState> {
   try {
     const { data: rom } = await romApi.getRom({ romId });
     const autosave = (rom.user_saves ?? []).find(
@@ -35,15 +45,44 @@ async function cloudAutosaveCore(romId: number): Promise<string | null> {
       rom.user_channels?.find(
         (candidate) =>
           candidate.is_own && candidate.label.toLowerCase() === "default",
-      );
-    return (
-      channel?.current?.save?.core ??
-      channel?.current?.emulator ??
-      autosave?.emulator ??
-      null
     );
+    const snapshot = channel?.current;
+    const save = snapshot?.save;
+    const snapshotTime = Date.parse(snapshot?.created_at ?? "");
+    const autosaveTime = Date.parse(autosave?.updated_at ?? "");
+    const sameAsAutosave = Boolean(
+      save?.content_hash &&
+        autosave?.content_hash &&
+        save.content_hash === autosave.content_hash,
+    );
+    const autosaveIsNewer =
+      autosave !== undefined &&
+      Number.isFinite(snapshotTime) &&
+      Number.isFinite(autosaveTime) &&
+      autosaveTime > snapshotTime;
+    const hasUsableChannelSave = Boolean(
+      snapshot &&
+        save &&
+        Number.isFinite(snapshotTime) &&
+        !sameAsAutosave &&
+        !autosaveIsNewer,
+    );
+    const channelSave =
+      hasUsableChannelSave && snapshot && save
+        ? {
+            id: save.id,
+            fileName: save.file_name,
+            downloadPath: save.download_path,
+            contentHash: save.content_hash,
+            snapshotCreatedAt: snapshot.created_at,
+          }
+        : null;
+    return {
+      core: save?.core ?? snapshot?.emulator ?? autosave?.emulator ?? null,
+      channelSave,
+    };
   } catch {
-    return null;
+    return { core: null, channelSave: null };
   }
 }
 
@@ -129,8 +168,11 @@ export async function playDownloadedRom(
   recordPlaySession: boolean,
 ): Promise<void> {
   const availableCores = CORES_BY_PLATFORM[rom.platform_slug.toLowerCase()];
+  const cloudState = availableCores
+    ? await cloudAutosaveState(rom.id)
+    : { core: null, channelSave: null };
   const core = availableCores
-    ? coreForPlatform(rom.platform_slug, await cloudAutosaveCore(rom.id))
+    ? coreForPlatform(rom.platform_slug, cloudState.core)
     : undefined;
   if (!core) {
     throw new Error(
@@ -148,6 +190,7 @@ export async function playDownloadedRom(
     userId,
     recordPlaySession,
     emulator: core,
+    channelSave: cloudState.channelSave,
     launch: () =>
       invoke<void>("command_play_retroarch_game", {
         runner: null,

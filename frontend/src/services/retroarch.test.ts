@@ -119,8 +119,15 @@ describe("downloaded ROM RetroArch launch", () => {
             is_own: true,
             label: "default",
             current: {
+              created_at: "2026-12-16T21:00:00Z",
               emulator: "mupen64plus_next",
-              save: { core: "mupen64plus_next" },
+              save: {
+                id: 55,
+                file_name: "game.srm",
+                download_path: "/api/saves/55/content",
+                content_hash: "saved-hash",
+                core: "mupen64plus_next",
+              },
             },
           },
         ],
@@ -134,11 +141,67 @@ describe("downloaded ROM RetroArch launch", () => {
     );
 
     expect(syncRun).toHaveBeenCalledWith(
-      expect.objectContaining({ emulator: "mupen64plus_next" }),
+      expect.objectContaining({
+        emulator: "mupen64plus_next",
+        channelSave: {
+          id: 55,
+          fileName: "game.srm",
+          downloadPath: "/api/saves/55/content",
+          contentHash: "saved-hash",
+          snapshotCreatedAt: "2026-12-16T21:00:00Z",
+        },
+      }),
     );
     expect(invoke).toHaveBeenCalledWith(
       "command_play_retroarch_game",
       expect.objectContaining({ core: "mupen64plus_next" }),
+    );
+  });
+
+  it("leaves a newer autosave ahead of an older channel snapshot", async () => {
+    getRom.mockResolvedValueOnce({
+      data: {
+        user_saves: [
+          {
+            channel_id: "default-channel",
+            content_hash: "newer-autosave",
+            emulator: "mgba",
+            slot: "autosave",
+            updated_at: "2026-12-16T22:00:00Z",
+          },
+        ],
+        user_channels: [
+          {
+            id: "default-channel",
+            is_own: true,
+            label: "default",
+            current: {
+              created_at: "2026-12-16T21:00:00Z",
+              emulator: "mgba",
+              save: {
+                id: 54,
+                file_name: "game.srm",
+                download_path: "/api/saves/54/content",
+                content_hash: "older-channel-save",
+                core: "mgba",
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    await playDownloadedRom(
+      { ...ROM, fs_name: "game.gba", platform_slug: "gba" },
+      12,
+      true,
+    );
+
+    expect(syncRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emulator: "mgba",
+        channelSave: null,
+      }),
     );
   });
 

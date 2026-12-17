@@ -5,6 +5,7 @@ import type {
   SyncPlaySessionEntry,
 } from "@/__generated__";
 import { invoke } from "@tauri-apps/api/core";
+import api from "@/services/api";
 import romApi from "@/services/api/rom";
 import saveApi, { AUTOSAVE_SLOT } from "@/services/api/save";
 import syncApi from "@/services/api/sync";
@@ -26,6 +27,14 @@ type NativeLocalRetroarchSave = RetroarchSave<number[]>;
 export interface RetroarchRom {
   id: number;
   fs_name_no_ext: string;
+}
+
+export interface RetroarchChannelSave {
+  id: number;
+  fileName: string;
+  downloadPath: string;
+  contentHash: string | null;
+  snapshotCreatedAt: string;
 }
 
 function saveConflictError(): Error & { kind: string } {
@@ -256,6 +265,65 @@ async function downloadSave({
         downloadedSave,
       );
     }
+    return downloaded;
+  } catch (error) {
+    throw saveSyncError(error);
+  }
+}
+
+function channelSaveIsNewer(
+  channelSave: RetroarchChannelSave,
+  local: LocalRetroarchSave | null,
+): boolean {
+  if (!local) return true;
+  if (
+    channelSave.contentHash &&
+    saveContentHash(local.bytes) === channelSave.contentHash
+  ) {
+    return false;
+  }
+
+  const localTime = Date.parse(local.updatedAt);
+  const channelTime = Date.parse(channelSave.snapshotCreatedAt);
+  return (
+    Number.isFinite(localTime) &&
+    Number.isFinite(channelTime) &&
+    channelTime > localTime
+  );
+}
+
+/** Restore a newer channel save before negotiating the device's autosave slot. */
+async function restoreChannelSave({
+  rom,
+  emulator,
+  deviceId,
+  channelSave,
+  local,
+}: {
+  rom: RetroarchRom;
+  emulator: string;
+  deviceId: string;
+  channelSave: RetroarchChannelSave | null;
+  local: LocalRetroarchSave | null;
+}): Promise<LocalRetroarchSave | null> {
+  if (!channelSave || !channelSaveIsNewer(channelSave, local)) return local;
+
+  try {
+    if (local) await archiveLocalSave(rom, emulator, deviceId, local);
+    const { data } = await api.get<ArrayBuffer>(
+      channelSave.downloadPath.replace(/^\/api/, ""),
+      {
+        params: { device_id: deviceId },
+        responseType: "arraybuffer",
+      },
+    );
+    const bytes = new Uint8Array(data);
+    const downloaded = await writeLocalSave(rom.id, channelSave.fileName, bytes);
+    await syncApi.confirmDownloaded({
+      saveId: channelSave.id,
+      deviceId,
+      contentHash: saveContentHash(bytes),
+    });
     return downloaded;
   } catch (error) {
     throw saveSyncError(error);
@@ -738,16 +806,24 @@ export async function syncRetroarchSaveAndPlay({
   userId,
   recordPlaySession = false,
   emulator,
+  channelSave = null,
   launch,
 }: {
   rom: RetroarchRom;
   userId: number;
   recordPlaySession?: boolean;
   emulator: string;
+  channelSave?: RetroarchChannelSave | null;
   launch: () => Promise<void>;
 }): Promise<void> {
   const deviceId = await registerSyncDevice(userId);
-  let local = await readLocalSave(rom.id);
+  let local = await restoreChannelSave({
+    rom,
+    emulator,
+    deviceId,
+    channelSave,
+    local: await readLocalSave(rom.id),
+  });
 
   const negotiation = await negotiateDeviceSync(
     deviceId,

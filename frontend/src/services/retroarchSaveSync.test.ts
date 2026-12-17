@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncRetroarchSaveAndPlay } from "@/services/retroarchSaveSync";
+import { saveContentHash } from "@/utils/saveSync/hash";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  apiGet: vi.fn(),
   registerDevice: vi.fn(),
   negotiate: vi.fn(),
   completeSession: vi.fn(),
@@ -17,6 +19,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: mocks.invoke,
+}));
+
+vi.mock("@/services/api", () => ({
+  default: { get: mocks.apiGet },
 }));
 
 vi.mock("@/services/api/sync", () => ({
@@ -86,6 +92,9 @@ describe("RetroArch device save sync", () => {
 
   beforeEach(() => {
     localFiles = [];
+    mocks.apiGet.mockReset().mockResolvedValue({
+      data: new ArrayBuffer(0),
+    });
     mocks.invoke.mockReset().mockImplementation((command: string) => {
       if (command === "command_read_local_save_file") {
         const next = localFiles.shift() ?? null;
@@ -219,6 +228,100 @@ describe("RetroArch device save sync", () => {
       operations_completed: 1,
       operations_failed: 0,
     });
+  });
+
+  it("restores a newer channel save and archives the older local copy", async () => {
+    localFiles = [
+      localSave([1], "2026-12-15T20:00:00Z"),
+      localSave([9], "2026-12-16T22:00:00Z"),
+      localSave([9], "2026-12-16T22:00:00Z"),
+    ];
+    const order: string[] = [];
+    mocks.invoke.mockReset().mockImplementation((command: string) => {
+      if (command === "command_read_local_save_file") {
+        return Promise.resolve(localFiles.shift() ?? null);
+      }
+      if (command === "command_write_local_save_file") order.push("write");
+      return Promise.resolve(undefined);
+    });
+    mocks.uploadArchivedSave.mockImplementationOnce(() => {
+      order.push("archive");
+      return Promise.resolve({ status: "fulfilled", value: { id: 101 } });
+    });
+    mocks.apiGet.mockImplementationOnce(() => {
+      order.push("download");
+      return Promise.resolve({ data: new Uint8Array([9]).buffer });
+    });
+    const launchGame = vi.fn(() => {
+      order.push("launch");
+      return Promise.resolve();
+    });
+
+    await syncRetroarchSaveAndPlay({
+      rom: ROM,
+      userId: 5,
+      emulator: "mgba",
+      channelSave: {
+        id: 55,
+        fileName: "Banjo-Kazooie [channel].srm",
+        downloadPath: "/api/saves/55/content",
+        contentHash: saveContentHash(new Uint8Array([9])),
+        snapshotCreatedAt: "2026-12-16T21:00:00Z",
+      },
+      launch: launchGame,
+    });
+
+    expect(order).toEqual(["archive", "download", "write", "launch"]);
+    expect(mocks.apiGet).toHaveBeenCalledWith("/saves/55/content", {
+      params: { device_id: "device-1" },
+      responseType: "arraybuffer",
+    });
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "command_write_local_save_file",
+      expect.objectContaining({ extension: "srm", bytes: [9] }),
+    );
+    expect(mocks.confirmDownloaded).toHaveBeenCalledWith({
+      saveId: 55,
+      deviceId: "device-1",
+      contentHash: saveContentHash(new Uint8Array([9])),
+    });
+    expect(mocks.uploadArchivedSave).toHaveBeenCalledWith(
+      expect.objectContaining({ bytes: new Uint8Array([1]) }),
+    );
+    expect(mocks.negotiate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        saves: [
+          expect.objectContaining({
+            content_hash: saveContentHash(new Uint8Array([9])),
+          }),
+        ],
+      }),
+    );
+  });
+
+  it("keeps a newer local save instead of replacing it from a channel", async () => {
+    localFiles = [
+      localSave([1], "2026-12-16T22:00:00Z"),
+      localSave([1], "2026-12-16T22:00:00Z"),
+    ];
+
+    await syncRetroarchSaveAndPlay({
+      rom: ROM,
+      userId: 5,
+      emulator: "mgba",
+      channelSave: {
+        id: 55,
+        fileName: "Banjo-Kazooie [channel].srm",
+        downloadPath: "/api/saves/55/content",
+        contentHash: saveContentHash(new Uint8Array([9])),
+        snapshotCreatedAt: "2026-12-16T21:00:00Z",
+      },
+      launch: launch(),
+    });
+
+    expect(mocks.apiGet).not.toHaveBeenCalled();
+    expect(mocks.uploadArchivedSave).not.toHaveBeenCalled();
+    expect(mocks.confirmDownloaded).not.toHaveBeenCalled();
   });
 
   it("uploads a local save before launching when RomM lacks it", async () => {
