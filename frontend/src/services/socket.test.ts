@@ -13,7 +13,7 @@ vi.mock("socket.io-client", () => ({ io: vi.fn() }));
 
 describe("RomM socket transport", () => {
   it.each([
-    { desktop: true, transports: ["polling"] },
+    { desktop: true, transports: ["websocket"] },
     { desktop: false, transports: ["websocket", "polling"] },
   ])("uses same-origin transports $transports", async ({ desktop, transports }) => {
     vi.resetModules();
