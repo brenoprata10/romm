@@ -44,6 +44,7 @@ import {
   sessionScreenshotFile,
 } from "@/services/api/save";
 import syncApi from "@/services/api/sync";
+import { getApiRequestPath } from "@/services/desktopServer";
 import pendingAssetStore, {
   claimPendingAsset,
   pendingAssetId,
@@ -774,7 +775,7 @@ async function loadSave(
   try {
     await deviceReady;
     const deviceId = deviceIDRef.value;
-    const { data } = await api.get(save.download_path.replace("/api", ""), {
+    const { data } = await api.get(getApiRequestPath(save.download_path), {
       responseType: "arraybuffer",
       params: { device_id: deviceId },
     });
@@ -888,7 +889,7 @@ async function loadState(state: StateSchema) {
   // Raised before the download, since the picker resumes the game meanwhile.
   holdBackUntilStateApplied();
   try {
-    const { data } = await api.get(state.download_path.replace("/api", ""), {
+    const { data } = await api.get(getApiRequestPath(state.download_path), {
       responseType: "arraybuffer",
     });
     await applyState(new Uint8Array(data));

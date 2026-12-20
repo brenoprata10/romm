@@ -500,8 +500,16 @@ async function onPlay() {
 
   async function attemptLoad(path: string) {
     const loaderUrl = `${path}/loader.js`;
-    if (!(await isJsResource(loaderUrl))) {
-      throw new Error(`Loader at ${loaderUrl} did not return JavaScript`);
+    const entrypoint = window.EJS_DEBUG_XX
+      ? "src/emulator.js"
+      : "emulator.min.js";
+    for (const file of ["loader.js", entrypoint]) {
+      const resourceUrl = `${path}/${file}`;
+      if (!(await isJsResource(resourceUrl))) {
+        throw new Error(
+          `EmulatorJS resource at ${resourceUrl} did not return JavaScript`,
+        );
+      }
     }
     window.EJS_pathtodata = path;
     runtimeInjected = true;

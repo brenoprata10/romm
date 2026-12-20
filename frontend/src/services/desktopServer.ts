@@ -14,6 +14,11 @@ export function getRommApiBaseUrl(): string {
   return origin ? `${origin}/api` : "/api";
 }
 
+/** Strip the `/api` prefix when Axios will add it from `baseURL`. */
+export function getApiRequestPath(downloadPath: string): string {
+  return downloadPath.replace(/^\/api(?=\/|$)/, "");
+}
+
 export function getRommProxyUrl(path: string): string {
   const origin = getRommProxyOrigin();
   if (!origin) return path;

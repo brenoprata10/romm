@@ -9,6 +9,7 @@ import api from "@/services/api";
 import romApi from "@/services/api/rom";
 import saveApi, { AUTOSAVE_SLOT } from "@/services/api/save";
 import syncApi from "@/services/api/sync";
+import { getApiRequestPath } from "@/services/desktopServer";
 import { isSlotConflict, uploadArchivedSave } from "@/services/pending-asset";
 import snapshotApi from "@/islands/snapshots/api";
 import { retroarchDeviceId } from "@/services/retroarchDevice";
@@ -311,7 +312,7 @@ async function restoreChannelSave({
   try {
     if (local) await archiveLocalSave(rom, emulator, deviceId, local);
     const { data } = await api.get<ArrayBuffer>(
-      channelSave.downloadPath.replace(/^\/api/, ""),
+      getApiRequestPath(channelSave.downloadPath),
       {
         params: { device_id: deviceId },
         responseType: "arraybuffer",
