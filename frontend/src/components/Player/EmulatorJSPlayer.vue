@@ -81,6 +81,7 @@ import {
   labelContextMenuButton,
   createSaveSyncTracker,
   pollSaveFiles,
+  runStateRestore,
   toArrayBuffer,
 } from "@/views/Player/emulatorJSRuntime";
 import { adaptPpssppSaves, ppssppSavesOf } from "@/views/Player/ppssppSaves";
@@ -885,10 +886,10 @@ async function applyState(state: Uint8Array) {
 }
 
 async function loadState(state: StateSchema) {
-  await uploadUnsyncedSave();
-  // Raised before the download, since the picker resumes the game meanwhile.
-  holdBackUntilStateApplied();
   try {
+    await uploadUnsyncedSave();
+    // Raised before the download, since the picker resumes the game meanwhile.
+    holdBackUntilStateApplied();
     const { data } = await api.get(getApiRequestPath(state.download_path), {
       responseType: "arraybuffer",
     });
@@ -969,12 +970,12 @@ window.EJS_onGameStart = () => {
 
   patchNetplaySocketIo();
 
-  void (async () => {
-    const ready = await waitForGameManager();
-    if (!ready) {
-      console.warn("Game manager not ready for save/state injection");
-      stateApplied();
-    } else {
+  void runStateRestore(
+    async () => {
+      const ready = await waitForGameManager();
+      if (!ready) {
+        throw new Error("EmulatorJS game manager did not become ready");
+      }
       adaptPpssppSaves(window.EJS_emulator, romRef.value);
       // A state restores the whole machine, SRAM included, so a save applied
       // alongside it would be discarded: the state wins when both are set.
@@ -995,15 +996,34 @@ window.EJS_onGameStart = () => {
           console.error("Failed to enable periodic save sync", error);
         }
       }
-    }
 
-    if (window.EJS_emulator) {
-      window.EJS_emulator.settings = {
-        ...window.EJS_emulator.settings,
-        "save-state-location": "browser",
-      };
-    }
-  })();
+      if (window.EJS_emulator) {
+        window.EJS_emulator.settings = {
+          ...window.EJS_emulator.settings,
+          "save-state-location": "browser",
+        };
+      }
+    },
+    (error) => {
+      console.error("EmulatorJS startup failed:", error);
+      if (props.state) {
+        displayMessage(t("play.resume-failed"), {
+          duration: 6000,
+          tone: "error",
+          icon: "mdi-alert-circle-outline",
+        });
+      } else if (props.save) {
+        displayMessage(t("play.load-save-failed"), {
+          duration: 6000,
+          tone: "error",
+          icon: "mdi-alert-circle-outline",
+        });
+      }
+    },
+    () => {
+      if (props.state) stateApplied();
+    },
+  );
 
   labelContextMenuButton(t("play.context-menu"));
 
