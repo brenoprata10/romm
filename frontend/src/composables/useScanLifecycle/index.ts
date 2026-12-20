@@ -30,13 +30,17 @@
 import { useDebounceFn } from "@vueuse/core";
 import type { Emitter } from "mitt";
 import { inject, watch } from "vue";
-import type { ScanTaskStatusResponse } from "@/__generated__";
+import type {
+  NotificationSchema,
+  ScanTaskStatusResponse,
+} from "@/__generated__";
 import { useSocketEvent } from "@/composables/useSocketEvent";
 import platformApi from "@/services/api/platform";
 import taskApi from "@/services/api/task";
 import storeAuth from "@/stores/auth";
 import storeCollections from "@/stores/collections";
 import storeGalleryRoms from "@/stores/galleryRoms";
+import storeNotificationInbox from "@/stores/notificationInbox";
 import storePlatforms from "@/stores/platforms";
 import storeRoms, { type SimpleRom } from "@/stores/roms";
 import storeScanning, {
@@ -54,6 +58,7 @@ export function installScanLifecycle() {
   const collectionsStore = storeCollections();
   const platformsStore = storePlatforms();
   const galleryRomsStore = storeGalleryRoms();
+  const notificationInbox = storeNotificationInbox();
   const authStore = storeAuth();
   const emitter = inject<Emitter<Events>>("emitter");
 
@@ -243,6 +248,67 @@ export function installScanLifecycle() {
   function markScanEnded() {
     sawScanEnd = true;
   }
+
+  const handledScanNotifications = new Set<number>();
+  async function reconcileScanNotification(
+    notification: NotificationSchema,
+  ): Promise<void> {
+    if (!scanningStore.scanning) return;
+
+    try {
+      const { data } = await taskApi.getTaskStatus();
+      const scanStillRunning = data.some(
+        (task) => task.task_type === "scan" && task.status === "started",
+      );
+      if (scanStillRunning || sawScanEnd || !scanningStore.scanning) return;
+
+      markScanEnded();
+      processRomUpdates.flush();
+      countedNewRomIds.clear();
+      const startedHere = scanningStore.startedInThisTab;
+      scanningStore.setScanning(false);
+      void platformsStore.fetchPlatforms({ force: true });
+      void collectionsStore.refreshVirtualCollections();
+
+      if (!startedHere) return;
+      const failed = notification.kind === "scan_failed";
+      const detail =
+        typeof notification.data.error === "string"
+          ? `: ${notification.data.error}`
+          : "";
+      emitter?.emit("snackbarShow", {
+        msg: failed
+          ? `Scan failed${detail}`
+          : "Scan completed successfully.",
+        color: failed ? "error" : "success",
+        icon: failed ? "mdi-close-circle" : "mdi-check-bold",
+        timeout: failed ? 6000 : 4000,
+      });
+    } catch (error) {
+      console.error("Could not reconcile scan from its notification:", error);
+    }
+  }
+
+  // A terminal socket event can be missed during a connection break. The
+  // notification inbox is refreshed on reconnect, so use a new terminal scan
+  // notification to reconcile the indicator against the server's active tasks.
+  watch(
+    () => notificationInbox.notifications,
+    (notifications) => {
+      for (const notification of notifications) {
+        if (
+          (notification.kind !== "scan_completed" &&
+            notification.kind !== "scan_failed") ||
+          handledScanNotifications.has(notification.id)
+        ) {
+          continue;
+        }
+        handledScanNotifications.add(notification.id);
+        void reconcileScanNotification(notification);
+      }
+    },
+    { immediate: true },
+  );
 
   // Reconciles once per eligible user: collapsing the source to an id keeps
   // unrelated profile updates from re-firing it, and re-arms if the scope
