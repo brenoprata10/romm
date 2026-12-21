@@ -1,16 +1,28 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserDeviceId, cachedBrowserDeviceId } from "./browserDevice";
 
-const mocks = vi.hoisted(() => ({ registerDevice: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  registerDevice: vi.fn(),
+  isRommateDesktop: vi.fn(),
+}));
 
 vi.mock("@/services/api/sync", () => ({
   default: { registerDevice: mocks.registerDevice },
 }));
 
+vi.mock("@/services/desktopServer", () => ({
+  isRommateDesktop: mocks.isRommateDesktop,
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
   localStorage.clear();
   mocks.registerDevice.mockReset();
+  mocks.isRommateDesktop.mockReturnValue(false);
   mocks.registerDevice.mockResolvedValue({ data: { device_id: "device-1" } });
 });
 
@@ -30,6 +42,20 @@ describe("browserDeviceId", () => {
     });
     expect(first.hostname).toBeTruthy();
     expect(second.hostname).toBe(first.hostname);
+  });
+
+  it("uses the Rommate name instead of the WebView browser name on desktop", async () => {
+    mocks.isRommateDesktop.mockReturnValue(true);
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    });
+
+    await browserDeviceId(1);
+
+    expect(mocks.registerDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Rommate on macOS" }),
+    );
   });
 
   it("registers again each time, so a removed device comes back", async () => {
