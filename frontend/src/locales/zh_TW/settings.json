@@ -579,6 +579,8 @@
   "vc-publisher": "發行商",
   "virtual-collection-type": "自動生成收藏庫形式（Rom 分組方式）",
   "watcher": "監視器",
+  "widget-active-downloads": "進行中的下載",
+  "widget-active-downloads-desc": "顯示進行中的 ROM 下載及其進度和傳輸速度。",
   "widget-anniversaries": "週年紀念",
   "widget-anniversaries-desc": "顯示往年今日發行的遊戲，可用箭頭翻閱。",
   "widget-library-stats": "庫統計",

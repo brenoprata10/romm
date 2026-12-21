@@ -579,6 +579,8 @@
   "vc-publisher": "Nhà phát hành",
   "virtual-collection-type": "Kiểu bộ sưu tập tự sinh (cách gộp ROM)",
   "watcher": "Theo dõi",
+  "widget-active-downloads": "Các lượt tải xuống đang hoạt động",
+  "widget-active-downloads-desc": "Hiển thị các lượt tải ROM đang hoạt động cùng tiến độ và tốc độ truyền.",
   "widget-anniversaries": "Ngày kỷ niệm",
   "widget-anniversaries-desc": "Hiện các trò phát hành đúng ngày này ở năm trước, kèm mũi tên để chuyển trang.",
   "widget-library-stats": "Thống kê thư viện",

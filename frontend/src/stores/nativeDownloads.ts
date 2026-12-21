@@ -12,7 +12,8 @@ import type { SimpleRom } from "@/stores/roms";
 
 export interface NativeRomDownload {
   id: string;
-  event: "waiting" | "started" | "progress";
+  event: "waiting" | "started" | "progress" | "finished";
+  rom: SimpleRom;
   downloaded: number;
   progress: number;
   speed: number;
@@ -75,8 +76,27 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     event: Extract<NativeDownloadEvent, { event: "finished" | "cancelled" }>,
   ) {
     pendingCancellations.delete(event.id);
+    if (event.event === "finished") {
+      const download = downloads.value[key];
+      if (download) {
+        downloads.value[key] = {
+          ...download,
+          event: "finished",
+          downloaded:
+            download.rom.fs_size_bytes > 0
+              ? download.rom.fs_size_bytes
+              : download.downloaded,
+          progress: 100,
+          speed: 0,
+        };
+      }
+      localFiles.value[key] = true;
+      localFileCheckedAt.value[key] = Date.now();
+      return;
+    }
+
     delete downloads.value[key];
-    localFiles.value[key] = event.event === "finished";
+    localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
   }
 
@@ -98,7 +118,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     }
 
     const key = fileKey(rom);
-    if (downloads.value[key]) {
+    if (downloads.value[key] && downloads.value[key].event !== "finished") {
       throw new Error("Cannot delete a ROM while it is downloading.");
     }
 
@@ -111,12 +131,19 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     const download = Object.values(downloads.value).find(
       (activeDownload) => activeDownload.id === id,
     );
-    if (!download) return Promise.resolve();
+    if (!download || download.event === "finished") return Promise.resolve();
     if (download.event === "waiting") {
       pendingCancellations.add(id);
       return Promise.resolve();
     }
     return cancelNativeRomDownload(id);
+  }
+
+  function dismissDownload(id: string): void {
+    const entry = Object.entries(downloads.value).find(
+      ([, download]) => download.id === id && download.event === "finished",
+    );
+    if (entry) delete downloads.value[entry[0]];
   }
 
   function startDownload(rom: SimpleRom): Promise<void> {
@@ -142,6 +169,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     downloads.value[key] = {
       id: downloadId,
       event: "waiting",
+      rom,
       downloaded: 0,
       progress: 0,
       speed: 0,
@@ -165,6 +193,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
         downloads.value[key] = {
           id: downloadId,
           event: event.event,
+          rom,
           downloaded: 0,
           progress: 0,
           speed: 0,
@@ -186,6 +215,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
         downloads.value[key] = {
           id: downloadId,
           event: "progress",
+          rom,
           downloaded: event.downloaded,
           progress: event.progress,
           speed: event.speed,
@@ -227,5 +257,6 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     downloadRom,
     deleteLocalRom,
     cancelDownload,
+    dismissDownload,
   };
 });

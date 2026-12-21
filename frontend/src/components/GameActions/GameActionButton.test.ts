@@ -19,6 +19,7 @@ const nativeDownloadState = vi.hoisted(() => ({
     {
       id: string;
       event: "waiting" | "started" | "progress";
+      rom: ReturnType<typeof romFixture>;
       downloaded: number;
       progress: number;
       speed: number;
@@ -222,6 +223,7 @@ describe("GameActionButton: launch links", () => {
     nativeDownloadState.downloads["/Game"] = {
       id: "download-1",
       event: "progress",
+      rom: romFixture({ id: 1, fs_size_bytes: 1024 }),
       downloaded: 512,
       progress: 50,
       speed: 1,

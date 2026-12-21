@@ -5,6 +5,7 @@
 // add the toggle key in `useUISettings`. Both the `WidgetBar` and the
 // settings reorder list pick it up automatically.
 import type { Component } from "vue";
+import ActiveDownloadsWidget from "./ActiveDownloadsWidget.vue";
 import AnniversaryWidget from "./AnniversaryWidget.vue";
 import LibraryStatsWidget from "./LibraryStatsWidget.vue";
 import PlayingNowWidget from "./PlayingNowWidget.vue";
@@ -16,7 +17,8 @@ export type WidgetId =
   | "anniversaries"
   | "recentAchievements"
   | "playingNow"
-  | "libraryStats";
+  | "libraryStats"
+  | "activeDownloads";
 
 export interface WidgetDef {
   id: WidgetId;
@@ -28,7 +30,8 @@ export interface WidgetDef {
     | "widgetAnniversaries"
     | "widgetRecentAchievements"
     | "widgetPlayingNow"
-    | "widgetLibraryStats";
+    | "widgetLibraryStats"
+    | "widgetActiveDownloads";
   /** i18n key for the user-facing label (settings reorder list). */
   labelKey: string;
   /** Optional MDI icon used in the reorder list. */
@@ -70,6 +73,13 @@ export const WIDGETS: readonly WidgetDef[] = [
     enabledKey: "widgetLibraryStats",
     labelKey: "settings.widget-library-stats",
     icon: "mdi-chart-box-outline",
+  },
+  {
+    id: "activeDownloads",
+    component: ActiveDownloadsWidget,
+    enabledKey: "widgetActiveDownloads",
+    labelKey: "settings.widget-active-downloads",
+    icon: "mdi-download",
   },
 ];
 

@@ -579,6 +579,8 @@
   "vc-publisher": "発売元",
   "virtual-collection-type": "バーチャルコレクションタイプ (romのグループ化方法)",
   "watcher": "ウォッチャー",
+  "widget-active-downloads": "ダウンロード中",
+  "widget-active-downloads-desc": "進行状況と転送速度を含む、現在のROMダウンロードを表示します。",
   "widget-anniversaries": "記念日",
   "widget-anniversaries-desc": "過去の同じ日付に発売されたゲームを表示します。矢印で切り替えられます。",
   "widget-library-stats": "ライブラリ統計",

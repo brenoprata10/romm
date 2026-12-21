@@ -579,6 +579,8 @@
   "vc-publisher": "Utgivare",
   "virtual-collection-type": "Typ av virtuell samling (metod för gruppering av ROM-filer)",
   "watcher": "Övervakare",
+  "widget-active-downloads": "Aktiva nedladdningar",
+  "widget-active-downloads-desc": "Visar aktiva ROM-nedladdningar med förlopp och överföringshastighet.",
   "widget-anniversaries": "Årsdagar",
   "widget-anniversaries-desc": "Visa spel som släpptes på dagens datum ett tidigare år, med pilar för att bläddra mellan dem.",
   "widget-library-stats": "Biblioteksstatistik",

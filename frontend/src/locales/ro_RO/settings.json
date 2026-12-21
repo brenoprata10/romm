@@ -579,6 +579,8 @@
   "vc-publisher": "Editor",
   "virtual-collection-type": "Tip de colecție virtuală (metoda de grupare a rom-urilor)",
   "watcher": "Monitor",
+  "widget-active-downloads": "Descărcări active",
+  "widget-active-downloads-desc": "Afișează descărcările ROM active, progresul și viteza de transfer.",
   "widget-anniversaries": "Aniversări",
   "widget-anniversaries-desc": "Afișează jocurile lansate la data de azi într-un an anterior, cu săgeți pentru parcurgere.",
   "widget-library-stats": "Statistici bibliotecă",

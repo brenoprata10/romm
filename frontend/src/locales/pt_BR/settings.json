@@ -579,6 +579,8 @@
   "vc-publisher": "Distribuidora",
   "virtual-collection-type": "Tipo de coleção virtual (método de agrupamento de ROM)",
   "watcher": "Monitor",
+  "widget-active-downloads": "Downloads ativos",
+  "widget-active-downloads-desc": "Mostra os downloads de ROM ativos com o progresso e a velocidade de transferência.",
   "widget-anniversaries": "Aniversários",
   "widget-anniversaries-desc": "Mostra jogos lançados na data de hoje em um ano anterior, com setas para navegar.",
   "widget-library-stats": "Estatísticas da biblioteca",

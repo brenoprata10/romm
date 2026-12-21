@@ -154,9 +154,11 @@ const wrapperStyle = computed(() => {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  background: var(--r-prog-color);
-  /* Smooth width transitions so streamed updates don't snap-jump. */
-  transition: width var(--r-motion-med) var(--r-motion-ease-out);
+  background-color: var(--r-prog-color);
+  /* Smooth progress and tone transitions. */
+  transition:
+    width var(--r-motion-med) var(--r-motion-ease-out),
+    background-color var(--r-motion-med) var(--r-motion-ease-out);
 }
 
 /* Striped: slow diagonal sheen drifting along the fill. Uses

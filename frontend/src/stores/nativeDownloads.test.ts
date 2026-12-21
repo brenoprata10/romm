@@ -37,6 +37,7 @@ function rom(overrides: Partial<SimpleRom> = {}): SimpleRom {
     id: 7,
     fs_name: "game.sfc",
     platform_fs_slug: "snes",
+    fs_size_bytes: 1024,
     ...overrides,
   });
 }
@@ -86,6 +87,7 @@ describe("native ROM downloads", () => {
     store.downloads["snes/game.sfc"] = {
       id: "download-1",
       event: "started",
+      rom: rom(),
       downloaded: 0,
       progress: 0,
       speed: 0,
@@ -95,6 +97,24 @@ describe("native ROM downloads", () => {
       "Cannot delete a ROM while it is downloading.",
     );
     expect(deleteNativeRom).not.toHaveBeenCalled();
+  });
+
+  it("allows deleting a ROM after its download has finished", async () => {
+    const game = rom();
+    const store = useNativeDownloadsStore();
+    store.downloads["snes/game.sfc"] = {
+      id: "download-1",
+      event: "finished",
+      rom: game,
+      downloaded: game.fs_size_bytes,
+      progress: 100,
+      speed: 0,
+    };
+
+    await store.deleteLocalRom(game);
+
+    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes");
+    expect(store.localFiles["snes/game.sfc"]).toBe(false);
   });
 
   it("updates progress and marks the ROM local when finished", async () => {
@@ -122,14 +142,28 @@ describe("native ROM downloads", () => {
 
     expect(store.downloads["snes/game.sfc"]).toMatchObject({
       event: "progress",
+      rom: rom(),
       downloaded: 512,
       progress: 50,
+      speed: 1,
     });
 
     emit?.({ event: "finished", id: id! });
     await expect(pending).resolves.toBeUndefined();
-    expect(store.downloads["snes/game.sfc"]).toBeUndefined();
+    expect(store.downloads["snes/game.sfc"]).toMatchObject({
+      id,
+      event: "finished",
+      downloaded: 1024,
+      progress: 100,
+      speed: 0,
+    });
     expect(store.localFiles["snes/game.sfc"]).toBe(true);
+
+    await store.cancelDownload(id!);
+    expect(cancelNativeRomDownload).not.toHaveBeenCalled();
+
+    store.dismissDownload(id!);
+    expect(store.downloads["snes/game.sfc"]).toBeUndefined();
   });
 
   it("clears failed downloads and rejects with the native error", async () => {
@@ -182,6 +216,7 @@ describe("native ROM downloads", () => {
     store.downloads["snes/game.sfc"] = {
       id: "download-1",
       event: "started",
+      rom: rom(),
       downloaded: 0,
       progress: 0,
       speed: 0,

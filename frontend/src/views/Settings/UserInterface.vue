@@ -62,6 +62,7 @@ const {
   // Home widgets (v2 only)
   showHomeWidgets,
   widgetRandomPick,
+  widgetActiveDownloads,
   widgetLibraryStats,
   widgetAnniversaries,
   widgetRecentAchievements,
@@ -303,6 +304,12 @@ function onVirtualCollectionTypeChange(value: unknown) {
             v-model="widgetRandomPick"
             :title="t('settings.widget-random-pick')"
             :description="t('settings.widget-random-pick-desc')"
+            :disabled="!showHomeWidgets"
+          />
+          <SettingsToggleRow
+            v-model="widgetActiveDownloads"
+            :title="t('settings.widget-active-downloads')"
+            :description="t('settings.widget-active-downloads-desc')"
             :disabled="!showHomeWidgets"
           />
           <SettingsToggleRow
