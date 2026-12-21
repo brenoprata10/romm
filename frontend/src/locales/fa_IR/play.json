@@ -133,6 +133,7 @@
   "native-installing-core": "در حال نصب {core}",
   "native-launch-failed": "اجرای {name} ممکن نشد",
   "native-preparing": "در حال آماده‌سازی {emulator}",
+  "native-retroarch-core-missing": "هسته RetroArch {core} پیدا نشد. آن را از مسیر Online Updater > Core Downloader نصب کنید.",
   "native-running": "{name} در حال اجراست",
   "native-save-archived": "ذخیره بازی {name} جداگانه نگهداری شد؛ پیشرفت جدیدتری در RomM وجود دارد",
   "native-save-deleted": "ذخیره بازی {name} به دلیل حذف شدن در RomM پاک شد",

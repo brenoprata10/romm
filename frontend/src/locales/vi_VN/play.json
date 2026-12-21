@@ -133,6 +133,7 @@
   "native-installing-core": "Đang cài {core}",
   "native-launch-failed": "Không khởi chạy được {name}",
   "native-preparing": "Đang chuẩn bị {emulator}",
+  "native-retroarch-core-missing": "Thiếu core RetroArch {core}. Cài đặt qua Online Updater > Core Downloader.",
   "native-running": "{name} đang chạy",
   "native-save-archived": "Đã giữ bản lưu của {name} sang một bên, RomM có tiến trình mới hơn",
   "native-save-deleted": "Đã xoá bản lưu của {name} vì nó đã bị xoá trong RomM",
