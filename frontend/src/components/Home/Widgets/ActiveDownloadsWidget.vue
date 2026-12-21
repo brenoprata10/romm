@@ -122,8 +122,8 @@ function closeDownload(download: NativeRomDownload): void {
             </span>
           </div>
           <RProgressLinear
+            v-if="!isIndeterminate(download)"
             :model-value="download.progress"
-            :indeterminate="isIndeterminate(download)"
             :color="download.event === 'finished' ? 'success' : 'primary'"
             :aria-label="downloadTitle(download)"
             :height="4"

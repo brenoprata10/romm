@@ -157,7 +157,7 @@ describe("ActiveDownloadsWidget", () => {
     );
   });
 
-  it("shows an indeterminate progress bar while a download is starting", () => {
+  it("hides the progress bar while a download is starting", () => {
     const store = useNativeDownloadsStore();
     const game = rom();
     store.downloads = {
@@ -171,9 +171,7 @@ describe("ActiveDownloadsWidget", () => {
 
     const wrapper = mountWidget();
 
-    expect(wrapper.find(".progress").attributes("data-indeterminate")).toBe(
-      "true",
-    );
+    expect(wrapper.find(".progress").exists()).toBe(false);
     expect(wrapper.text()).toContain("common.loading");
   });
 
