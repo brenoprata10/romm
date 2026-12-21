@@ -14,6 +14,7 @@ import { useGameActions } from "./index";
 const push = vi.fn();
 const confirmFn = vi.fn();
 const startScan = vi.fn(() => true);
+const snackbarSuccess = vi.fn();
 const snackbarInfo = vi.fn();
 const snackbarError = vi.fn();
 const snackbarWarning = vi.fn();
@@ -51,6 +52,11 @@ const { clipboardCopy, emitterEmit, openNativeDownloadDirectory } = vi.hoisted(
     openNativeDownloadDirectory: vi.fn(),
   }),
 );
+const nativeDownloadsState = vi.hoisted(() => ({
+  localFiles: {} as Record<string, boolean>,
+  downloads: {} as Record<string, { id: string }>,
+  deleteLocalRom: vi.fn(),
+}));
 
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -102,7 +108,10 @@ vi.mock("@/services/tauriDownloads", () => ({
 }));
 vi.mock("@/stores/nativeDownloads", () => ({
   useNativeDownloadsStore: () => ({
+    localFiles: nativeDownloadsState.localFiles,
+    downloads: nativeDownloadsState.downloads,
     downloadRom: (rom: SimpleRom) => startNativeDownload(rom),
+    deleteLocalRom: (rom: SimpleRom) => nativeDownloadsState.deleteLocalRom(rom),
   }),
 }));
 
@@ -206,7 +215,7 @@ vi.mock("@/composables/useScanTrigger", () => ({
 }));
 vi.mock("@/composables/useSnackbar", () => ({
   useSnackbar: () => ({
-    success: vi.fn(),
+    success: snackbarSuccess,
     error: snackbarError,
     info: snackbarInfo,
     warning: snackbarWarning,
@@ -224,7 +233,9 @@ function romWithStatus(
   return romFixture({
     name: "Chrono Trigger",
     fs_name_no_ext: "Chrono Trigger",
+    fs_name: "Chrono Trigger.sfc",
     platform_slug: "snes",
+    platform_fs_slug: "snes",
     has_file_on_disk: true,
     rom_user: romUserFixture({ status }),
   });
@@ -234,12 +245,16 @@ beforeEach(() => {
   desktop.value = false;
   startNativeDownload.mockReset().mockResolvedValue(undefined);
   playDownloadedRom.mockReset().mockResolvedValue(undefined);
+  snackbarSuccess.mockReset();
   refetchRom.mockReset().mockResolvedValue(null);
   refreshContinuePlayingRoms.mockReset().mockResolvedValue([]);
   probeFormatDownload.mockReset();
   downloadRom.mockReset();
   clipboardCopy.mockReset();
   emitterEmit.mockReset();
+  nativeDownloadsState.localFiles = {};
+  nativeDownloadsState.downloads = {};
+  nativeDownloadsState.deleteLocalRom.mockReset().mockResolvedValue(undefined);
   confirmProtectedLaunch.value = true;
   canPlayEJS.value = true;
   canPlayJsDos.value = false;
@@ -258,6 +273,87 @@ beforeEach(() => {
   grantedActions.value = null;
   authScopes.splice(0, authScopes.length);
   deviceInstall.ENABLED = true;
+});
+
+describe("useGameActions.deleteLocalDownload", () => {
+  it("offers local deletion for an idle downloaded desktop ROM", () => {
+    desktop.value = true;
+    const rom = romWithStatus();
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    const actions = useGameActions(() => rom);
+
+    expect(actions.canDeleteLocalDownload.value).toBe(true);
+  });
+
+  it("hides local deletion while the ROM is downloading", () => {
+    desktop.value = true;
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    nativeDownloadsState.downloads["snes/Chrono Trigger.sfc"] = {
+      id: "download-1",
+    };
+    const actions = useGameActions(() => romWithStatus());
+
+    expect(actions.canDeleteLocalDownload.value).toBe(false);
+  });
+
+  it("hides local deletion outside the desktop app", () => {
+    desktop.value = false;
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    const actions = useGameActions(() => romWithStatus());
+
+    expect(actions.canDeleteLocalDownload.value).toBe(false);
+  });
+
+  it("does not delete when the user cancels", async () => {
+    desktop.value = true;
+    const rom = romWithStatus();
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    confirmFn.mockResolvedValueOnce(false);
+    const actions = useGameActions(() => rom);
+
+    await actions.deleteLocalDownload();
+
+    expect(confirmFn).toHaveBeenCalledWith({
+      title: "rom.local-file-delete-title",
+      body: "rom.local-file-delete-body",
+      confirmText: "rom.local-file-delete",
+      tone: "danger",
+    });
+    expect(nativeDownloadsState.deleteLocalRom).not.toHaveBeenCalled();
+  });
+
+  it("deletes the ROM locally only after confirmation", async () => {
+    desktop.value = true;
+    const rom = romWithStatus();
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    confirmFn.mockResolvedValueOnce(true);
+    const actions = useGameActions(() => rom);
+
+    await actions.deleteLocalDownload();
+
+    expect(nativeDownloadsState.deleteLocalRom).toHaveBeenCalledWith(rom);
+    expect(snackbarSuccess).toHaveBeenCalledWith(
+      'rom.local-file-delete-success:{"name":"Chrono Trigger.sfc"}',
+      { icon: "mdi-check-bold" },
+    );
+  });
+
+  it("reports a local deletion failure", async () => {
+    desktop.value = true;
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    nativeDownloadsState.deleteLocalRom.mockRejectedValueOnce(
+      new Error("permission denied"),
+    );
+    confirmFn.mockResolvedValueOnce(true);
+    const actions = useGameActions(() => romWithStatus());
+
+    await actions.deleteLocalDownload();
+
+    expect(snackbarError).toHaveBeenCalledWith(
+      "rom.local-file-delete-failed",
+      { icon: "mdi-alert-circle-outline" },
+    );
+  });
 });
 
 describe("useGameActions.canInstallOnDevice", () => {

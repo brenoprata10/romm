@@ -8,6 +8,9 @@ const desktop = vi.hoisted(() => ({ value: true }));
 const isNativeRomDownloaded = vi.fn(
   (_fileName: string, _platformSlug: string) => Promise.resolve(false),
 );
+const deleteNativeRom = vi.fn(
+  (_fileName: string, _platformSlug: string) => Promise.resolve(),
+);
 const cancelNativeRomDownload = vi.fn((_id: string) => Promise.resolve());
 const startNativeRomDownload = vi.fn(
   (
@@ -22,6 +25,7 @@ vi.mock("@/services/desktopServer", () => ({
 }));
 vi.mock("@/services/tauriDownloads", () => ({
   cancelNativeRomDownload,
+  deleteNativeRom,
   isNativeRomDownloaded,
   startNativeRomDownload,
 }));
@@ -41,6 +45,7 @@ describe("native ROM downloads", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     desktop.value = true;
+    deleteNativeRom.mockReset().mockResolvedValue();
     isNativeRomDownloaded.mockReset().mockResolvedValue(false);
     cancelNativeRomDownload.mockReset().mockResolvedValue();
     startNativeRomDownload.mockReset().mockResolvedValue();
@@ -55,10 +60,48 @@ describe("native ROM downloads", () => {
     expect(isNativeRomDownloaded).toHaveBeenCalledWith("game.sfc", "snes");
   });
 
+  it("deletes the local ROM and clears its cached downloaded state", async () => {
+    const store = useNativeDownloadsStore();
+    store.localFiles["snes/game.sfc"] = true;
+
+    await store.deleteLocalRom(rom());
+
+    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes");
+    expect(store.localFiles["snes/game.sfc"]).toBe(false);
+  });
+
+  it("keeps the downloaded state when local deletion fails", async () => {
+    deleteNativeRom.mockRejectedValueOnce(new Error("permission denied"));
+    const store = useNativeDownloadsStore();
+    store.localFiles["snes/game.sfc"] = true;
+
+    await expect(store.deleteLocalRom(rom())).rejects.toThrow(
+      "permission denied",
+    );
+    expect(store.localFiles["snes/game.sfc"]).toBe(true);
+  });
+
+  it("does not delete a ROM while its native download is active", async () => {
+    const store = useNativeDownloadsStore();
+    store.downloads["snes/game.sfc"] = {
+      id: "download-1",
+      event: "started",
+      downloaded: 0,
+      progress: 0,
+      speed: 0,
+    };
+
+    await expect(store.deleteLocalRom(rom())).rejects.toThrow(
+      "Cannot delete a ROM while it is downloading.",
+    );
+    expect(deleteNativeRom).not.toHaveBeenCalled();
+  });
+
   it("updates progress and marks the ROM local when finished", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
-    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+    startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
       emit = onEvent;
+      return Promise.resolve();
     });
     const store = useNativeDownloadsStore();
     const pending = store.downloadRom(rom());
@@ -91,8 +134,9 @@ describe("native ROM downloads", () => {
 
   it("clears failed downloads and rejects with the native error", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
-    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+    startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
       emit = onEvent;
+      return Promise.resolve();
     });
     const store = useNativeDownloadsStore();
     const pending = store.downloadRom(rom());
@@ -110,8 +154,9 @@ describe("native ROM downloads", () => {
 
   it("waits until the native stream starts before cancelling", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
-    startNativeRomDownload.mockImplementation(async (_id, _romId, onEvent) => {
+    startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
       emit = onEvent;
+      return Promise.resolve();
     });
     const store = useNativeDownloadsStore();
     const pending = store.downloadRom(rom());

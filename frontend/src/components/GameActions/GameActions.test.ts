@@ -9,6 +9,9 @@ const actions = vi.hoisted(() => ({
   canJoinStream: { value: false },
   canPlay: { value: true },
   canDownload: { value: true },
+  canDeleteLocalDownload: { value: false },
+  localDownloadDeletePending: { value: false },
+  deleteLocalDownload: vi.fn(),
   canShareQR: { value: false },
   canOpenInFlashpoint: { value: false },
   canOpenInSteam: { value: false },
@@ -44,6 +47,11 @@ function mountActions() {
           props: ["label"],
           template: '<button class="metric-menu-stub">{{ label }}</button>',
         },
+        RButton: {
+          emits: ["click"],
+          template:
+            '<button class="delete-local-stub" v-bind="$attrs" @click="$emit(\'click\')" />',
+        },
         RIcon: true,
       },
     },
@@ -56,5 +64,20 @@ describe("GameActions score metrics", () => {
 
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
     expect(wrapper.findAll(".metric-menu-stub")).toHaveLength(3);
+  });
+});
+
+describe("GameActions local ROM deletion", () => {
+  it("shows the red local-delete action only when the file is downloaded", async () => {
+    const wrapper = mountActions();
+    expect(wrapper.find(".game-actions__delete-local").exists()).toBe(false);
+
+    actions.canDeleteLocalDownload.value = true;
+    const downloadedWrapper = mountActions();
+    const button = downloadedWrapper.get(".game-actions__delete-local");
+
+    expect(button.attributes("aria-label")).toBe("rom.local-file-delete");
+    await button.trigger("click");
+    expect(actions.deleteLocalDownload).toHaveBeenCalledOnce();
   });
 });

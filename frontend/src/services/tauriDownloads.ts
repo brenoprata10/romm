@@ -26,6 +26,16 @@ export async function isNativeRomDownloaded(
   });
 }
 
+export async function deleteNativeRom(
+  fileName: string,
+  platformSlug: string,
+): Promise<void> {
+  await invoke<void>("command_delete_downloaded_rom", {
+    fileName,
+    platformSlug,
+  });
+}
+
 export async function openNativeDownloadDirectory(
   platformSlug: string,
 ): Promise<void> {

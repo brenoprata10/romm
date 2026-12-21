@@ -18,6 +18,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const {
   cancelNativeRomDownload,
+  deleteNativeRom,
   isNativeRomDownloaded,
   openNativeDownloadDirectory,
   startNativeRomDownload,
@@ -37,6 +38,15 @@ describe("Tauri ROM downloads", () => {
       fileName: "game.sfc",
       platformSlug: "snes",
     });
+  });
+
+  it("deletes only the local ROM path through the Tauri command", async () => {
+    await deleteNativeRom("game.sfc", "snes");
+
+    expect(harness.invoke).toHaveBeenCalledWith(
+      "command_delete_downloaded_rom",
+      { fileName: "game.sfc", platformSlug: "snes" },
+    );
   });
 
   it("opens the ROM platform's download directory", async () => {

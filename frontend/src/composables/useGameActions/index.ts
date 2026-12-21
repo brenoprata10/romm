@@ -1,5 +1,5 @@
 import type { Emitter } from "mitt";
-import { computed, inject, type InjectionKey, watch } from "vue";
+import { computed, inject, ref, type InjectionKey, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import type { RomUserData, RomUserStatus } from "@/__generated__";
@@ -90,6 +90,7 @@ export function useGameActions(
   } = useRomSync();
   const auth = storeAuth();
   const heartbeat = storeHeartbeat();
+  const nativeDownloads = useNativeDownloadsStore();
   const canCreateCollection = useCan("collection.create");
   const canEditCollection = useCan("collection.edit");
   // Write/destructive gates, mirroring the backend grants. Surfaces that
@@ -147,6 +148,20 @@ export function useGameActions(
       isRommateDesktop() && rom && canPlayWithRetroArch(rom.platform_slug),
     );
   });
+  const localDownloadKey = computed(() => {
+    const rom = getRom();
+    return rom ? `${rom.platform_fs_slug}/${rom.fs_name}` : null;
+  });
+  const canDeleteLocalDownload = computed(() => {
+    const key = localDownloadKey.value;
+    return Boolean(
+      isRommateDesktop() &&
+        key &&
+        nativeDownloads.localFiles[key] &&
+        !nativeDownloads.downloads[key],
+    );
+  });
+  const localDownloadDeletePending = ref(false);
 
   // Only the detailed rom carries them, already narrowed to what this caller
   // can convert its single file to.
@@ -538,7 +553,7 @@ export function useGameActions(
 
     if (isRommateDesktop()) {
       try {
-        await useNativeDownloadsStore().downloadRom(rom);
+        await nativeDownloads.downloadRom(rom);
       } catch {
         console.error("[native] Could not download ROM.");
         snackbar.error(
@@ -561,6 +576,41 @@ export function useGameActions(
       await openNativeDownloadDirectory(rom.platform_fs_slug);
     } catch {
       console.error("[native] Could not open the ROM download folder.");
+    }
+  }
+
+  async function deleteLocalDownload() {
+    const rom = getRom();
+    if (
+      !rom ||
+      !canDeleteLocalDownload.value ||
+      localDownloadDeletePending.value
+    ) {
+      return;
+    }
+
+    localDownloadDeletePending.value = true;
+    try {
+      const confirmed = await confirm({
+        title: t("rom.local-file-delete-title"),
+        body: t("rom.local-file-delete-body"),
+        confirmText: t("rom.local-file-delete"),
+        tone: "danger",
+      });
+      if (!confirmed) return;
+
+      await nativeDownloads.deleteLocalRom(rom);
+      snackbar.success(
+        t("rom.local-file-delete-success", { name: rom.fs_name }),
+        { icon: "mdi-check-bold" },
+      );
+    } catch (error) {
+      console.error("[native] Could not delete the local ROM file:", error);
+      snackbar.error(t("rom.local-file-delete-failed"), {
+        icon: "mdi-alert-circle-outline",
+      });
+    } finally {
+      localDownloadDeletePending.value = false;
     }
   }
 
@@ -769,6 +819,8 @@ export function useGameActions(
     canOpenInSteam,
     canDownload,
     canInstallLocally,
+    canDeleteLocalDownload,
+    localDownloadDeletePending,
     downloadFormats,
     canPlay,
     canPlayStream,
@@ -796,6 +848,7 @@ export function useGameActions(
     platformPath,
     download,
     openDownloadDirectory,
+    deleteLocalDownload,
     downloadAs,
     favorite,
     share,

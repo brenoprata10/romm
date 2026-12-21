@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { isRommateDesktop } from "@/services/desktopServer";
 import {
   cancelNativeRomDownload,
+  deleteNativeRom,
   isNativeRomDownloaded,
   startNativeRomDownload,
   type NativeDownloadEvent,
@@ -91,6 +92,21 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     return startDownload(rom);
   }
 
+  async function deleteLocalRom(rom: SimpleRom): Promise<void> {
+    if (!isRommateDesktop()) {
+      throw new Error("Local ROM deletion is only available in Rommate.");
+    }
+
+    const key = fileKey(rom);
+    if (downloads.value[key]) {
+      throw new Error("Cannot delete a ROM while it is downloading.");
+    }
+
+    await deleteNativeRom(rom.fs_name, rom.platform_fs_slug);
+    localFiles.value[key] = false;
+    localFileCheckedAt.value[key] = Date.now();
+  }
+
   function cancelDownload(id: string): Promise<void> {
     const download = Object.values(downloads.value).find(
       (activeDownload) => activeDownload.id === id,
@@ -116,8 +132,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       resolveTask = resolve;
       rejectTask = reject;
     });
-    let trackedTask: Promise<void>;
-    trackedTask = task.finally(() => {
+    const trackedTask = task.finally(() => {
       if (activeDownloads.get(key) === trackedTask) {
         activeDownloads.delete(key);
       }
@@ -210,6 +225,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     downloads,
     checkLocalFile,
     downloadRom,
+    deleteLocalRom,
     cancelDownload,
   };
 });
