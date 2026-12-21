@@ -18,7 +18,7 @@ const nativeDownloadState = vi.hoisted(() => ({
     string,
     {
       id: string;
-      event: "waiting" | "started" | "progress";
+      event: "waiting" | "started" | "progress" | "finished";
       rom: ReturnType<typeof romFixture>;
       downloaded: number;
       progress: number;
@@ -261,6 +261,28 @@ describe("GameActionButton: launch links", () => {
     expect(button.text()).toBe("play.play-native");
     click(button.element);
     expect(playDownloadedLocally).toHaveBeenCalledOnce();
+  });
+
+  it("shows the local action instead of progress for a completed download", () => {
+    desktop.value = true;
+    nativeDownloadState.localFiles["/Game"] = true;
+    nativeDownloadState.downloads["/Game"] = {
+      id: "download-1",
+      event: "finished",
+      rom: romFixture({ id: 1, fs_size_bytes: 1024 }),
+      downloaded: 1024,
+      progress: 100,
+      speed: 0,
+    };
+    const wrapper = mountBtn({
+      action: "download",
+      rom: romFixture({ id: 1, fs_size_bytes: 1024 }),
+    });
+
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
+    expect(wrapper.get("button.r-game-btn").attributes("aria-label")).toBe(
+      "play.play-native",
+    );
   });
 
   it("opens the downloaded ROM's folder when the platform is unsupported", () => {

@@ -617,7 +617,11 @@ function onClick(e: MouseEvent) {
   </RMenu>
 
   <DownloadProgressAction
-    v-else-if="action === 'download' && activeDownload"
+    v-else-if="
+      action === 'download' &&
+      activeDownload &&
+      activeDownload.event !== 'finished'
+    "
     :progress="activeDownload.progress"
     :downloaded="activeDownload.downloaded"
     :total="rom.fs_size_bytes"
