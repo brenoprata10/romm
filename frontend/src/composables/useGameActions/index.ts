@@ -154,11 +154,12 @@ export function useGameActions(
   });
   const canDeleteLocalDownload = computed(() => {
     const key = localDownloadKey.value;
+    const download = key ? nativeDownloads.downloads[key] : undefined;
     return Boolean(
       isRommateDesktop() &&
         key &&
         nativeDownloads.localFiles[key] &&
-        !nativeDownloads.downloads[key],
+        (!download || download.event === "finished"),
     );
   });
   const localDownloadDeletePending = ref(false);

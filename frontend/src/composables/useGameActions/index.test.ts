@@ -54,7 +54,10 @@ const { clipboardCopy, emitterEmit, openNativeDownloadDirectory } = vi.hoisted(
 );
 const nativeDownloadsState = vi.hoisted(() => ({
   localFiles: {} as Record<string, boolean>,
-  downloads: {} as Record<string, { id: string }>,
+  downloads: {} as Record<
+    string,
+    { id: string; event?: "waiting" | "started" | "progress" | "finished" }
+  >,
   deleteLocalRom: vi.fn(),
 }));
 
@@ -290,10 +293,23 @@ describe("useGameActions.deleteLocalDownload", () => {
     nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
     nativeDownloadsState.downloads["snes/Chrono Trigger.sfc"] = {
       id: "download-1",
+      event: "progress",
     };
     const actions = useGameActions(() => romWithStatus());
 
     expect(actions.canDeleteLocalDownload.value).toBe(false);
+  });
+
+  it("allows local deletion after the download completes", () => {
+    desktop.value = true;
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    nativeDownloadsState.downloads["snes/Chrono Trigger.sfc"] = {
+      id: "download-1",
+      event: "finished",
+    };
+    const actions = useGameActions(() => romWithStatus());
+
+    expect(actions.canDeleteLocalDownload.value).toBe(true);
   });
 
   it("hides local deletion outside the desktop app", () => {

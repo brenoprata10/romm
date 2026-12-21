@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { romFixture, romUserFixture } from "@/utils/rom.fixtures";
 import GameActions from "./GameActions.vue";
 
@@ -9,6 +9,7 @@ const actions = vi.hoisted(() => ({
   canJoinStream: { value: false },
   canPlay: { value: true },
   canDownload: { value: true },
+  canInstallLocally: { value: true },
   canDeleteLocalDownload: { value: false },
   localDownloadDeletePending: { value: false },
   deleteLocalDownload: vi.fn(),
@@ -68,15 +69,34 @@ describe("GameActions score metrics", () => {
 });
 
 describe("GameActions local ROM deletion", () => {
-  it("shows the red local-delete action only when the file is downloaded", async () => {
+  beforeEach(() => {
+    actions.canInstallLocally.value = true;
+    actions.canDeleteLocalDownload.value = false;
+    actions.deleteLocalDownload.mockReset();
+  });
+
+  it("hides local deletion unless the native play action is available", () => {
+    actions.canInstallLocally.value = false;
+    actions.canDeleteLocalDownload.value = true;
+
+    expect(mountActions().find(".game-actions__delete-local").exists()).toBe(
+      false,
+    );
+  });
+
+  it("shows local deletion beside native play when the file is downloaded", async () => {
     const wrapper = mountActions();
     expect(wrapper.find(".game-actions__delete-local").exists()).toBe(false);
 
     actions.canDeleteLocalDownload.value = true;
     const downloadedWrapper = mountActions();
     const button = downloadedWrapper.get(".game-actions__delete-local");
+    const nativePlayButton = downloadedWrapper.get(
+      'game-action-button-stub[action="download"]',
+    );
 
     expect(button.attributes("aria-label")).toBe("rom.local-file-delete");
+    expect(nativePlayButton.element.nextElementSibling).toBe(button.element);
     await button.trigger("click");
     expect(actions.deleteLocalDownload).toHaveBeenCalledOnce();
   });
