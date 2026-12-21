@@ -10,6 +10,20 @@ import { writeShaderImagesAsBytes } from "@/utils/playerShaders";
 import { bytesEqual } from "@/utils/saveSync/hash";
 import { mkdirs, ppssppSavesOf } from "./ppssppSaves";
 
+export async function runStateRestore(
+  restore: () => Promise<void>,
+  onError: (error: unknown) => void,
+  releaseCover: () => void,
+): Promise<void> {
+  try {
+    await restore();
+  } catch (error) {
+    onError(error);
+  } finally {
+    releaseCover();
+  }
+}
+
 /** Tears the emulator down once, however many owners ask. */
 export function exitEmulatorOnce() {
   // The player and its shell both unmount on the way out, and a second exit

@@ -6,7 +6,8 @@ import {
 
 export default io(getRommProxyOrigin(), {
   path: "/ws/socket.io/",
-  // The desktop HTTP proxy carries the login cookie but cannot upgrade connections.
-  transports: isRommateDesktop() ? ["polling"] : ["websocket", "polling"],
+  // The desktop proxy tunnels WebSockets; polling sessions can land on a
+  // different RomM worker and be rejected as invalid.
+  transports: isRommateDesktop() ? ["websocket"] : ["websocket", "polling"],
   autoConnect: false,
 });

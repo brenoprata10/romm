@@ -12,6 +12,7 @@ import {
   loadEmulatorJSSave,
   pollSaveFiles,
   resolveScreenshot,
+  runStateRestore,
   SAVE_SYNC_MAX_WAIT_MS,
   SAVE_SYNC_QUIET_MS,
   writeArrayBuffersAsBytes,
@@ -19,6 +20,35 @@ import {
 import { adaptPpssppSaves } from "./ppssppSaves";
 
 const STORAGE_KEY = "ejs-7-n64-Test Game-settings";
+
+describe("runStateRestore", () => {
+  it("releases the state cover after a failed restore", async () => {
+    const error = new Error("state request failed");
+    const onError = vi.fn();
+    const releaseCover = vi.fn();
+
+    await runStateRestore(
+      () => Promise.reject(error),
+      onError,
+      releaseCover,
+    );
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(releaseCover).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("releases the state cover after a successful restore", async () => {
+    const restore = vi.fn().mockResolvedValue(undefined);
+    const onError = vi.fn();
+    const releaseCover = vi.fn();
+
+    await runStateRestore(restore, onError, releaseCover);
+
+    expect(restore).toHaveBeenCalledExactlyOnceWith();
+    expect(onError).not.toHaveBeenCalled();
+    expect(releaseCover).toHaveBeenCalledExactlyOnceWith();
+  });
+});
 
 // Mimics the upstream EmulatorJS 4.2.3 instance closely enough to exercise
 // the two buggy code paths the trap patches: preGetSetting short-circuiting
