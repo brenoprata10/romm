@@ -1,4 +1,5 @@
 import { defaultAvatarPath } from "@/utils";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 /**
  * Build the URL for a user's avatar.
@@ -23,5 +24,5 @@ export function userAvatarUrl({
   updatedAt: string | null | undefined;
 }): string {
   if (!avatarPath || userId == null) return defaultAvatarPath;
-  return `/api/users/${userId}/avatar?ts=${updatedAt}`;
+  return getRommProxyUrl(`/api/users/${userId}/avatar?ts=${updatedAt}`);
 }

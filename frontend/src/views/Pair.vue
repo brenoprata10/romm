@@ -12,6 +12,7 @@ import { useRoute } from "vue-router";
 import { useClipboard } from "@/composables/useClipboard";
 import { usePageTitle } from "@/composables/usePageTitle";
 import { RButton, RIcon } from "@/lib";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import { errorMessage as apiErrorMessage } from "@/utils/errorMessage";
 import { isCustomScheme } from "@/utils/pairCallback";
 
@@ -29,7 +30,7 @@ const errorMessage = ref("");
 
 async function exchange(pairCode: string): Promise<string> {
   const resp = await axios.post<{ raw_token: string }>(
-    "/api/client-tokens/exchange",
+    getRommProxyUrl("/api/client-tokens/exchange"),
     { code: pairCode },
   );
   return resp.data.raw_token;

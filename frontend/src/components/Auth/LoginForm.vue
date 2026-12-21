@@ -6,18 +6,27 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import PasswordField from "@/components/shared/PasswordField.vue";
 import { useSnackbar } from "@/composables/useSnackbar";
-import { RButton, RTextField } from "@/lib";
+import { RButton, RCheckbox, RTextField } from "@/lib";
 import { refetchCSRFToken } from "@/services/api";
+import {
+  rememberAfterLogin,
+  saveRememberedLogin,
+} from "@/services/desktopAuth";
+import { isRommateDesktop } from "@/services/desktopServer";
 import identityApi from "@/services/api/identity";
 import storeAuth from "@/stores/auth";
 
 defineOptions({ inheritAttrs: false });
 
-defineProps<{
+const props = defineProps<{
   blocking?: boolean;
+  rememberLogin?: boolean;
 }>();
 
-const emit = defineEmits<{ (e: "forgot"): void }>();
+const emit = defineEmits<{
+  (e: "forgot"): void;
+  (e: "update:rememberLogin", value: boolean): void;
+}>();
 
 const { t } = useI18n();
 const router = useRouter();
@@ -27,9 +36,12 @@ const snackbar = useSnackbar();
 const username = ref("");
 const password = ref("");
 const loggingIn = ref(false);
+const desktopApp = isRommateDesktop();
 
 async function submit() {
   if (!username.value || !password.value) return;
+  // Prevent a stale OIDC choice from persisting this password login.
+  rememberAfterLogin(false);
   loggingIn.value = true;
   try {
     await identityApi.login(username.value, password.value);
@@ -38,6 +50,13 @@ async function submit() {
       await authStore.fetchCurrentUser();
     } catch (userError) {
       console.error("Error loading user: ", userError);
+    }
+    if (props.rememberLogin && desktopApp && authStore.user) {
+      try {
+        await saveRememberedLogin(authStore.scopes);
+      } catch (error) {
+        console.error("Could not save the RomM login for this device.", error);
+      }
     }
     const params = new URLSearchParams(window.location.search);
     void router.push(params.get("next") ?? "/");
@@ -87,6 +106,14 @@ defineExpose({ loggingIn });
       name="password"
       :disabled="loggingIn"
     />
+    <RCheckbox
+      v-if="desktopApp"
+      :model-value="rememberLogin ?? false"
+      :label="t('login.remember-this-device')"
+      class="r-login-form__remember"
+      hide-details
+      @update:model-value="emit('update:rememberLogin', $event)"
+    />
     <RButton
       type="submit"
       variant="flat"
@@ -112,6 +139,10 @@ defineExpose({ loggingIn });
   display: flex;
   flex-direction: column;
   gap: var(--r-space-3);
+}
+
+.r-login-form__remember {
+  align-self: flex-start;
 }
 
 .r-login-form__forgot {

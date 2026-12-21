@@ -1,11 +1,14 @@
 import type { RoomsResponse } from "@/__generated__";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 /** The open netplay rooms for a ROM, or none when the listing fails. */
 export async function fetchOpenRooms(
   gameId: number,
 ): Promise<Record<string, RoomsResponse>> {
   try {
-    const response = await fetch(`/api/netplay/list?game_id=${gameId}`);
+    const response = await fetch(
+      getRommProxyUrl(`/api/netplay/list?game_id=${gameId}`),
+    );
     if (!response.ok) return {};
     return await response.json();
   } catch (error) {

@@ -7,6 +7,10 @@ import api from "@/services/api";
 
 export const identityApi = api;
 
+async function setRommTarget(target: string) {
+  return api.post("/target", { target });
+}
+
 async function login(username: string, password: string) {
   return api.post(
     "/login",
@@ -46,4 +50,5 @@ export default {
   logout,
   requestPasswordReset,
   resetPassword,
+  setRommTarget,
 };

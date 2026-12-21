@@ -133,6 +133,7 @@
   "native-installing-core": "Installazione di {core}",
   "native-launch-failed": "Non è stato possibile avviare {name}",
   "native-preparing": "Preparazione di {emulator}",
+  "native-retroarch-core-missing": "Manca il core RetroArch {core}. Installalo da Online Updater > Core Downloader.",
   "native-running": "{name} è in esecuzione",
   "native-save-archived": "Il salvataggio di {name} è stato conservato a parte, RomM ne ha uno più recente",
   "native-save-deleted": "Salvataggio di {name} rimosso, è stato eliminato in RomM",

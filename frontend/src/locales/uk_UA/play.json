@@ -133,6 +133,7 @@
   "native-installing-core": "Встановлення {core}",
   "native-launch-failed": "Не вдалося запустити {name}",
   "native-preparing": "Налаштування {emulator}",
+  "native-retroarch-core-missing": "Ядро RetroArch {core} відсутнє. Установіть його через Online Updater > Core Downloader.",
   "native-running": "{name} запущено",
   "native-save-archived": "Збереження гри «{name}» відкладено, у RomM новіший прогрес",
   "native-save-deleted": "Збереження гри «{name}» вилучено, бо його видалено в RomM",

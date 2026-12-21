@@ -13,6 +13,27 @@ export function loadScript(src: string): Promise<void> {
   });
 }
 
+async function startsWithHtml(response: Response): Promise<boolean> {
+  const body = response.clone().body;
+  if (!body) return false;
+
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let prefix = "";
+  try {
+    while (prefix.length < 1024) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      prefix += decoder.decode(value, { stream: true });
+      const trimmed = prefix.trimStart();
+      if (trimmed) return trimmed.startsWith("<");
+    }
+    return false;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 /**
  * Check that a URL really serves JavaScript.
  *
@@ -27,8 +48,10 @@ export async function isJsResource(url: string): Promise<boolean> {
     const res = await fetch(url);
     if (!res.ok) return false;
     const ct = res.headers.get("content-type") ?? "";
-    if (/javascript|ecmascript/i.test(ct)) return true;
     if (/text\/html/i.test(ct)) return false;
+    if (/javascript|ecmascript/i.test(ct)) {
+      return !(await startsWithHtml(res));
+    }
     // Content-Type may be absent (older servers); sniff the body.
     const text = await res.clone().text();
     return !text.trimStart().startsWith("<");

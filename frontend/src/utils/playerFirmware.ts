@@ -2,6 +2,8 @@
 // never selectable, so a platform whose only BIOS is gone boots with none.
 
 // Only these fields are read, so both `FirmwareSchema` and lighter shapes fit.
+import { getRommProxyUrl } from "@/services/desktopServer";
+
 interface FirmwareLike {
   id: number;
   file_name: string;
@@ -59,7 +61,9 @@ export function firmwareExternalFiles(
       )
       .map(({ id, file_name }) => [
         `${SYSTEM_DIRECTORY}/${file_name}`,
-        `/api/firmware/${id}/content/${encodeURIComponent(file_name)}`,
+        getRommProxyUrl(
+          `/api/firmware/${id}/content/${encodeURIComponent(file_name)}`,
+        ),
       ]),
   );
 }

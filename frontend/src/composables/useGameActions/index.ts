@@ -17,8 +17,18 @@ import storeFormatConversions from "@/islands/conversion/store";
 import { confirmJoinStream } from "@/islands/streaming/composables/useJoinStreamConfirm";
 import { useStreamingStore } from "@/islands/streaming/store";
 import romApi from "@/services/api/rom";
+import { isRommateDesktop } from "@/services/desktopServer";
+import {
+  canPlayWithRetroArch,
+  getRetroarchSetupFailure,
+  isRetroarchSaveConflict,
+  isRetroarchSaveUploadFailure,
+  playDownloadedRom,
+} from "@/services/retroarch";
+import { openNativeDownloadDirectory } from "@/services/tauriDownloads";
 import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import storeRoms from "@/stores/roms";
 import type { DetailedRom, SimpleRom } from "@/stores/roms";
 import type { Events } from "@/types/emitter";
@@ -71,8 +81,13 @@ export function useGameActions(
   const { confirmProtectedLaunch } = useUISettings();
   const clipboard = useClipboard();
   const romsStore = storeRoms();
-  const { syncCachedRom, refreshAfterUserStateChange, refreshIfOrderedBy } =
-    useRomSync();
+  const {
+    syncCachedRom,
+    refetchRom,
+    refreshContinuePlayingRoms,
+    refreshAfterUserStateChange,
+    refreshIfOrderedBy,
+  } = useRomSync();
   const auth = storeAuth();
   const heartbeat = storeHeartbeat();
   const canCreateCollection = useCan("collection.create");
@@ -125,6 +140,13 @@ export function useGameActions(
   // Download, the copied link and the QR code all resolve to the download
   // endpoint, which has nothing to serve without a file behind the rom.
   const canDownload = computed(() => Boolean(getRom()?.has_file_on_disk));
+
+  const canInstallLocally = computed(() => {
+    const rom = getRom();
+    return Boolean(
+      isRommateDesktop() && rom && canPlayWithRetroArch(rom.platform_slug),
+    );
+  });
 
   // Only the detailed rom carries them, already narrowed to what this caller
   // can convert its single file to.
@@ -302,13 +324,13 @@ export function useGameActions(
     const deviceInstall = heartbeat.value.DEVICE_INSTALL;
     return Boolean(
       rom?.has_file_on_disk &&
-      deviceInstall.ENABLED &&
-      !deviceInstall.EXCLUDED_PLATFORM_SLUGS.includes(
-        rom.platform_slug.toLowerCase(),
-      ) &&
-      auth.scopes.includes("devices.read") &&
-      auth.scopes.includes("devices.write") &&
-      auth.scopes.includes("roms.read"),
+        deviceInstall.ENABLED &&
+        !deviceInstall.EXCLUDED_PLATFORM_SLUGS.includes(
+          rom.platform_slug.toLowerCase(),
+        ) &&
+        auth.scopes.includes("devices.read") &&
+        auth.scopes.includes("devices.write") &&
+        auth.scopes.includes("roms.read"),
     );
   });
 
@@ -384,6 +406,72 @@ export function useGameActions(
     }
   }
 
+  async function playDownloadedLocally() {
+    const rom = getRom();
+    if (!rom || !canPlayWithRetroArch(rom.platform_slug)) return;
+    if (!(await confirmLaunch())) return;
+
+    const refreshLocalPlay = async () => {
+      await Promise.all([
+        refetchRom(rom.id),
+        refreshContinuePlayingRoms(),
+      ]).catch((error: unknown) => {
+        console.error(
+          "[native] Could not refresh RomM after local play:",
+          error,
+        );
+      });
+    };
+
+    try {
+      await playDownloadedRom(
+        rom,
+        auth.user?.id ?? null,
+        auth.scopes.includes("roms.user.write"),
+      );
+      await refreshLocalPlay();
+    } catch (error) {
+      if (isRetroarchSaveConflict(error)) {
+        await refreshLocalPlay();
+        snackbar.warning(
+          t("rom.save-conflict-detected", {
+            game: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-content-save-alert-outline", timeout: 6000 },
+        );
+        return;
+      }
+      if (isRetroarchSaveUploadFailure(error)) {
+        await refreshLocalPlay();
+        console.error("[native] Could not sync the RetroArch save:", error);
+        snackbar.error(
+          t("play.native-save-failed", {
+            name: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-alert-circle-outline", timeout: 6000 },
+        );
+        return;
+      }
+      console.error("[native] Could not start RetroArch:", error);
+      const setupFailure = getRetroarchSetupFailure(error);
+      if (setupFailure?.kind === "core-missing") {
+        snackbar.error(
+          t("play.native-retroarch-core-missing", {
+            core: setupFailure.core,
+          }),
+          { icon: "mdi-alert-circle-outline", timeout: 4500 },
+        );
+        return;
+      }
+      snackbar.error(
+        t("play.native-launch-failed", {
+          name: rom.name ?? rom.fs_name_no_ext,
+        }),
+        { icon: "mdi-alert-circle-outline", timeout: 4500 },
+      );
+    }
+  }
+
   // A platform can be served by both an in-browser core and a streaming
   // container, and they are different products (local latency versus the
   // container's own emulator and save library). The caller says which it
@@ -444,10 +532,36 @@ export function useGameActions(
     a.remove();
   }
 
-  function download() {
+  async function download() {
     const rom = getRom();
     if (!rom) return;
+
+    if (isRommateDesktop()) {
+      try {
+        await useNativeDownloadsStore().downloadRom(rom);
+      } catch {
+        console.error("[native] Could not download ROM.");
+        snackbar.error(
+          t("play.native-error-download", {
+            name: rom.name ?? rom.fs_name_no_ext,
+          }),
+          { icon: "mdi-alert-circle-outline" },
+        );
+      }
+      return;
+    }
+
     clickLink(getDownloadPath({ rom }), rom.fs_name);
+  }
+
+  async function openDownloadDirectory() {
+    const rom = getRom();
+    if (!rom || !isRommateDesktop()) return;
+    try {
+      await openNativeDownloadDirectory(rom.platform_fs_slug);
+    } catch {
+      console.error("[native] Could not open the ROM download folder.");
+    }
   }
 
   async function downloadAs(format: string) {
@@ -654,6 +768,7 @@ export function useGameActions(
     canOpenInFlashpoint,
     canOpenInSteam,
     canDownload,
+    canInstallLocally,
     downloadFormats,
     canPlay,
     canPlayStream,
@@ -675,10 +790,12 @@ export function useGameActions(
     setScore,
     needsLaunchConfirm,
     play,
+    playDownloadedLocally,
     playPath,
     goToPlatform,
     platformPath,
     download,
+    openDownloadDirectory,
     downloadAs,
     favorite,
     share,

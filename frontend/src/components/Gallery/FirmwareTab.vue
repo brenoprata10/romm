@@ -17,6 +17,7 @@
 // neither the gallery rebuild nor a full platform refetch is required.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import type { FirmwareSchema } from "@/__generated__";
 import DeleteFirmwareDialog from "@/components/Gallery/DeleteFirmwareDialog.vue";
 import HashChip from "@/components/shared/HashChip.vue";
@@ -121,7 +122,7 @@ async function uploadFirmware() {
 
 function downloadOne(f: FirmwareSchema) {
   const a = document.createElement("a");
-  a.href = `/api/firmware/${f.id}/content/${f.file_name}`;
+  a.href = getRommProxyUrl(`/api/firmware/${f.id}/content/${f.file_name}`);
   a.download = f.file_name;
   a.click();
 }

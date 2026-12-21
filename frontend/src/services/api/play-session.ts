@@ -1,4 +1,5 @@
 import api, { keepaliveHeaders } from "@/services/api";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 interface PlaySessionEntry {
   rom_id: number;
@@ -27,7 +28,7 @@ function ingestPlaySessionsKeepalive({
   deviceId?: string | null | undefined;
   sessions: PlaySessionEntry[];
 }): void {
-  void fetch("/api/play-sessions", {
+  void fetch(getRommProxyUrl("/api/play-sessions"), {
     method: "POST",
     keepalive: true,
     credentials: "same-origin",

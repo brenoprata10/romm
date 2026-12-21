@@ -8,6 +8,12 @@ import { ChromeLabelsKey } from "@/lib/a11y/chromeLabels";
 import { localesReady } from "@/locales";
 import { registerPlugins } from "@/plugins";
 import router from "@/plugins/router";
+import {
+  finishRememberedLogin,
+  rememberAfterLogin,
+} from "@/services/desktopAuth";
+import identityApi from "@/services/api/identity";
+import { getRommTarget, isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeConfig from "@/stores/config";
 import storeHeartbeat from "@/stores/heartbeat";
@@ -67,6 +73,34 @@ async function initializeData() {
   ]);
 }
 
+async function initializeDesktopServer(): Promise<boolean> {
+  if (!isRommateDesktop()) {
+    return true;
+  }
+
+  const target = getRommTarget();
+  if (!target) {
+    return false;
+  }
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await identityApi.setRommTarget(target);
+      return true;
+    } catch {
+      if (attempt === 5) {
+        console.error("Could not configure the RomM server proxy.");
+        return false;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(1500, 100 * 2 ** attempt)),
+      );
+    }
+  }
+
+  return false;
+}
+
 async function initializeApp() {
   const app = createApp(App);
 
@@ -87,7 +121,22 @@ async function initializeApp() {
   // Locale messages gate the router alongside the initial data: the guard
   // resolves the route title as soon as the router is installed, and with
   // messages still in flight it would set the raw key as the tab title.
-  await Promise.all([initializeData(), localesReady]);
+  const desktopServerReady = await initializeDesktopServer();
+  if (desktopServerReady) {
+    await Promise.all([initializeData(), localesReady]);
+    const authStore = storeAuth();
+    if (authStore.user) {
+      try {
+        await finishRememberedLogin(authStore.scopes);
+      } catch (error) {
+        console.error("Could not save the RomM login for this device.", error);
+      }
+    } else {
+      rememberAfterLogin(false);
+    }
+  } else {
+    await localesReady;
+  }
 
   // Route-level lazy imports fail outside vite's preload helper, so stale
   // chunks during navigation surface here instead of as vite:preloadError.

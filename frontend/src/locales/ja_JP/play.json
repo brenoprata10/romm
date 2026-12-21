@@ -133,6 +133,7 @@
   "native-installing-core": "{core} をインストール中",
   "native-launch-failed": "{name} を起動できませんでした",
   "native-preparing": "{emulator} を準備中",
+  "native-retroarch-core-missing": "RetroArch のコア {core} がありません。Online Updater > Core Downloader からインストールしてください。",
   "native-running": "{name} を実行中です",
   "native-save-archived": "{name} のセーブデータを別に保存しました。RomM にはより新しい進行状況があります",
   "native-save-deleted": "{name} のセーブデータを削除しました。RomM で削除されています",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
-import { shouldRefreshOnReconnect } from "./index";
+import { shouldRefreshOnReconnect, shouldReloadOnReconnect } from "./index";
 
 // Each install() leaves an app-lifetime watcher behind, so every test gets
 // fresh store objects rather than sharing one the old watchers still see.
@@ -77,6 +77,16 @@ describe("shouldRefreshOnReconnect", () => {
 
   it("does not refresh while staying offline", () => {
     expect(shouldRefreshOnReconnect(false, false)).toBe(false);
+  });
+});
+
+describe("shouldReloadOnReconnect", () => {
+  it("does not reload on the login route", () => {
+    expect(shouldReloadOnReconnect(true, false, "/login")).toBe(false);
+  });
+
+  it("still reloads a recovered authenticated route", () => {
+    expect(shouldReloadOnReconnect(true, false, "/rom/15")).toBe(true);
   });
 });
 

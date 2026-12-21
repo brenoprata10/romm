@@ -133,6 +133,7 @@
   "native-installing-core": "{core} 설치 중",
   "native-launch-failed": "{name}을(를) 실행할 수 없습니다",
   "native-preparing": "{emulator} 준비 중",
+  "native-retroarch-core-missing": "RetroArch 코어 {core}가 없습니다. Online Updater > Core Downloader에서 설치하세요.",
   "native-running": "{name}이(가) 실행 중입니다",
   "native-save-archived": "{name}의 저장 데이터를 별도로 보관했습니다. RomM에 더 최근 진행 상황이 있습니다",
   "native-save-deleted": "RomM에서 삭제되어 {name}의 저장 데이터를 제거했습니다",

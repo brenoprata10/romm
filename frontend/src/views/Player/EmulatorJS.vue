@@ -75,6 +75,7 @@ import {
 import firmwareApi from "@/services/api/firmware";
 import romApi from "@/services/api/rom";
 import { AUTOSAVE_SLOT, SAVE_SLOT_MAX_LENGTH } from "@/services/api/save";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeConfig from "@/stores/config";
 import storeHeartbeat from "@/stores/heartbeat";
@@ -495,13 +496,21 @@ async function onPlay() {
 
   const { EJS_NETPLAY_ENABLED } = configStore.config;
   const EMULATORJS_VERSION = EJS_NETPLAY_ENABLED ? "nightly" : "4.2.3";
-  const LOCAL_PATH = "/assets/emulatorjs/data";
+  const LOCAL_PATH = getRommProxyUrl("/assets/emulatorjs/data");
   const CDN_PATH = `https://cdn.emulatorjs.org/${EMULATORJS_VERSION}/data`;
 
   async function attemptLoad(path: string) {
     const loaderUrl = `${path}/loader.js`;
-    if (!(await isJsResource(loaderUrl))) {
-      throw new Error(`Loader at ${loaderUrl} did not return JavaScript`);
+    const entrypoint = window.EJS_DEBUG_XX
+      ? "src/emulator.js"
+      : "emulator.min.js";
+    for (const file of ["loader.js", entrypoint]) {
+      const resourceUrl = `${path}/${file}`;
+      if (!(await isJsResource(resourceUrl))) {
+        throw new Error(
+          `EmulatorJS resource at ${resourceUrl} did not return JavaScript`,
+        );
+      }
     }
     window.EJS_pathtodata = path;
     runtimeInjected = true;

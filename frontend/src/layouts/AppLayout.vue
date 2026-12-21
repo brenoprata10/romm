@@ -38,6 +38,7 @@ import { installSyncConflictToast } from "@/composables/useSyncConflictToast";
 import { installBackMorph } from "@/composables/useViewTransition";
 import SoundtrackMiniPlayer from "@/islands/music/components/MiniPlayer.vue";
 import { useStreamingStore } from "@/islands/streaming/store";
+import { isRommateDesktop } from "@/services/desktopServer";
 import socket from "@/services/socket";
 import storeCollections from "@/stores/collections";
 import { useNativeStore } from "@/stores/native";
@@ -47,7 +48,7 @@ import { installQueryNavigationGuard } from "@/utils/routeQuery";
 
 // The server joins a socket to its user's rooms when it connects, so one left
 // open across a logout would still get the last user's pushes.
-if (socket.connected) socket.disconnect().connect();
+if (socket.connected && !isRommateDesktop()) socket.disconnect().connect();
 installPermissionsHydration();
 // Global scan socket → store wiring so `scanning` flips back to false on
 // `scan:done` / `scan:done_ko` and `scanStats` keeps ticking from any

@@ -2,10 +2,16 @@ import { useDebounceFn } from "@vueuse/core";
 import axios, { type AxiosError } from "axios";
 import { default as Cookies } from "js-cookie";
 import { isAuthExemptRoute, ROUTES } from "@/plugins/routeNames";
+import {
+  getRommApiBaseUrl,
+  getRommProxyOrigin,
+  getRommProxyUrl,
+  isRommProxyUrl,
+} from "@/services/desktopServer";
 
 const api = axios.create({
   // This will keep the url query params on refresh
-  baseURL: "/api",
+  baseURL: getRommApiBaseUrl(),
   timeout: 120000,
   paramsSerializer: {
     serialize: (params) => {
@@ -32,6 +38,29 @@ const api = axios.create({
 
 const inflightRequests = new Set();
 
+function rewriteDesktopProxyUrls(value: unknown): unknown {
+  if (typeof value === "string") {
+    return isRommProxyUrl(value) ? getRommProxyUrl(value) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(rewriteDesktopProxyUrls);
+  }
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return value;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      rewriteDesktopProxyUrls(entry),
+    ]),
+  );
+}
+
 const networkQuiesced = useDebounceFn(() => {
   // The trailing call can outlive the DOM (test teardown), so don't assume it.
   if (typeof document === "undefined") return;
@@ -52,6 +81,11 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
+    const proxyOrigin = getRommProxyOrigin();
+    if (proxyOrigin) {
+      response.data = rewriteDesktopProxyUrls(response.data);
+    }
+
     // Remove request from set of inflight requests
     inflightRequests.delete(response.config.url);
 

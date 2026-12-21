@@ -1,4 +1,5 @@
 import type { RomFileSchema } from "@/__generated__";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import type { SimpleRom } from "@/stores/roms";
 
 /** Build the `/api` path that serves a ROM's content.
@@ -45,9 +46,9 @@ export function getDownloadPath({
     contentFile ? contentFile.file_name : rom.fs_name,
   );
 
-  return `/api/roms/${rom.id}/content/${contentName}${
+  return getRommProxyUrl(`/api/roms/${rom.id}/content/${contentName}${
     queryString ? `?${queryString}` : ""
-  }`;
+  }`);
 }
 
 /** The name the content endpoint serves a whole rom under: the sole file's own

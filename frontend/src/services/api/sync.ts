@@ -25,6 +25,7 @@ async function negotiate({
   saves,
   restoreUnlisted = false,
   emulators,
+  cores,
 }: {
   deviceId: string;
   romIds: number[];
@@ -33,6 +34,8 @@ async function negotiate({
   restoreUnlisted?: boolean;
   /** Only pair and offer server saves these emulators wrote. */
   emulators?: string[];
+  /** Libretro cores whose snapshot saves this client can load. */
+  cores?: string[];
 }) {
   return api.post<SyncNegotiateResponse>("/sync/negotiate", {
     device_id: deviceId,
@@ -40,6 +43,7 @@ async function negotiate({
     saves,
     restore_unlisted: restoreUnlisted,
     emulators,
+    cores,
   });
 }
 
@@ -55,13 +59,15 @@ async function downloadSave({
   saveId,
   deviceId,
   sessionId,
+  optimistic = true,
 }: {
   saveId: number;
   deviceId: string;
   sessionId: number;
+  optimistic?: boolean;
 }) {
   return api.get<ArrayBuffer>(`/saves/${saveId}/content`, {
-    params: { device_id: deviceId, session_id: sessionId, optimistic: true },
+    params: { device_id: deviceId, session_id: sessionId, optimistic },
     responseType: "arraybuffer",
   });
 }

@@ -4,6 +4,7 @@ import type { RomFileSchema, RomUserStatus } from "@/__generated__";
 import type { Config } from "@/stores/config";
 import type { Heartbeat } from "@/stores/heartbeat";
 import type { DetailedRom, SimpleRom } from "@/stores/roms";
+import { getRommProxyUrl } from "@/services/desktopServer";
 
 export {
   getDownloadFileName,
@@ -782,7 +783,9 @@ export function platformCategoryToIcon(category: string) {
   }
 }
 
-export const FRONTEND_RESOURCES_PATH = "/assets/romm/resources";
+export const FRONTEND_RESOURCES_PATH = getRommProxyUrl(
+  "/assets/romm/resources",
+);
 
 export const CD_BASED_SYSTEMS = new Set([
   "3do", // 3DO

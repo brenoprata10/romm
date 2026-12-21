@@ -20,6 +20,7 @@
 // reactive `isOffline` flag and triggers the install.
 import { useDebounceFn } from "@vueuse/core";
 import { computed, effectScope, watch } from "vue";
+import { isAuthExemptRoute } from "@/plugins/routeNames";
 import storeHeartbeat from "@/stores/heartbeat";
 import storePlaying from "@/stores/playing";
 
@@ -42,6 +43,15 @@ export function shouldRefreshOnReconnect(
   was: boolean | undefined,
 ): boolean {
   return now && was === false;
+}
+
+export function shouldReloadOnReconnect(
+  now: boolean,
+  was: boolean | undefined,
+  pathname: string | undefined,
+): boolean {
+  const routeName = (pathname ?? "").replace(/^\/+/, "").split("/")[0] ?? "";
+  return shouldRefreshOnReconnect(now, was) && !isAuthExemptRoute(routeName);
 }
 
 function install() {
@@ -74,7 +84,9 @@ function install() {
     watch(
       () => heartbeat.connected,
       (now, was) => {
-        if (!shouldRefreshOnReconnect(now, was)) return;
+        if (!shouldReloadOnReconnect(now, was, window.location?.pathname)) {
+          return;
+        }
         if (playing.playing) refreshPending = true;
         else window.location.reload();
       },

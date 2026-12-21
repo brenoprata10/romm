@@ -133,6 +133,7 @@
   "native-installing-core": "正在安装 {core}",
   "native-launch-failed": "无法启动 {name}",
   "native-preparing": "正在准备 {emulator}",
+  "native-retroarch-core-missing": "缺少 RetroArch 核心 {core}。请通过 Online Updater > Core Downloader 安装。",
   "native-running": "{name} 正在运行",
   "native-save-archived": "{name} 的存档已另行保留，RomM 上有更新的进度",
   "native-save-deleted": "已移除 {name} 的存档，它已在 RomM 中删除",

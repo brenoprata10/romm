@@ -6,10 +6,12 @@ import type { ScanStats } from "@/__generated__";
 import platformApi from "@/services/api/platform";
 import taskApi from "@/services/api/task";
 import storeCollections from "@/stores/collections";
+import storeNotificationInbox from "@/stores/notificationInbox";
 import storePlatforms, { type Platform } from "@/stores/platforms";
 import storeRoms, { type SimpleRom } from "@/stores/roms";
 import storeScanning from "@/stores/scanning";
 import type { Events } from "@/types/emitter";
+import { makeNotification } from "@/utils/notifications.fixtures";
 import { platformFixture } from "@/utils/platform.fixtures";
 import { romFixture } from "@/utils/rom.fixtures";
 import { installScanLifecycle } from "./index";
@@ -146,6 +148,7 @@ describe("installScanLifecycle", () => {
     getTaskStatus.mockReset();
     getTaskStatus.mockResolvedValue({ data: [] } as never);
     authState.user = { id: 1, oauth_scopes: ["tasks.run"] };
+    storeNotificationInbox().reset();
   });
 
   it("treats a stats event as proof a scan is running", () => {
@@ -207,6 +210,40 @@ describe("installScanLifecycle", () => {
     fire("scan:done", makeStats({ scanned_roms: 100 }));
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends a missed scan from a terminal notification after confirming no task is active", async () => {
+    const shown = vi.fn();
+    emitter.on("snackbarShow", shown);
+    install();
+    const scanning = storeScanning();
+    scanning.setScanning(true);
+    scanning.startedInThisTab = true;
+
+    storeNotificationInbox().receive(
+      makeNotification({ id: 70, kind: "scan_completed" }),
+    );
+    await flushPromises();
+
+    expect(scanning.scanning).toBe(false);
+    expect(shown).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "Scan completed successfully." }),
+    );
+    emitter.off("snackbarShow", shown);
+  });
+
+  it("keeps scanning when a terminal notification arrives while a scan task is active", async () => {
+    getTaskStatus.mockResolvedValue({
+      data: [runningScanTask(makeStats())],
+    } as never);
+    install();
+
+    storeNotificationInbox().receive(
+      makeNotification({ id: 71, kind: "scan_completed" }),
+    );
+    await flushPromises();
+
+    expect(storeScanning().scanning).toBe(true);
   });
 
   it("counts only the ROMs a scan added toward the platform's games", async () => {

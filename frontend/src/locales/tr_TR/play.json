@@ -133,6 +133,7 @@
   "native-installing-core": "{core} yükleniyor",
   "native-launch-failed": "{name} başlatılamadı",
   "native-preparing": "{emulator} hazırlanıyor",
+  "native-retroarch-core-missing": "RetroArch {core} çekirdeği eksik. Online Updater > Core Downloader üzerinden yükleyin.",
   "native-running": "{name} çalışıyor",
   "native-save-archived": "{name} kaydı ayrı olarak saklandı, RomM'de daha yeni bir kayıt var",
   "native-save-deleted": "{name} kaydı kaldırıldı, RomM'de silinmişti",

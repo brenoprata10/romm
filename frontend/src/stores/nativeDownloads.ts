@@ -1,0 +1,215 @@
+import { defineStore } from "pinia";
+import { ref } from "vue";
+import { isRommateDesktop } from "@/services/desktopServer";
+import {
+  cancelNativeRomDownload,
+  isNativeRomDownloaded,
+  startNativeRomDownload,
+  type NativeDownloadEvent,
+} from "@/services/tauriDownloads";
+import type { SimpleRom } from "@/stores/roms";
+
+export interface NativeRomDownload {
+  id: string;
+  event: "waiting" | "started" | "progress";
+  downloaded: number;
+  progress: number;
+  speed: number;
+}
+
+const LOCAL_FILE_CACHE_MS = 30_000;
+
+export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
+  const localFiles = ref<Record<string, boolean>>({});
+  const localFileCheckedAt = ref<Record<string, number>>({});
+  const downloads = ref<Record<string, NativeRomDownload>>({});
+  const checks = new Map<string, Promise<boolean>>();
+  const activeDownloads = new Map<string, Promise<void>>();
+  const pendingCancellations = new Set<string>();
+  let nextDownloadId = 0;
+
+  function fileKey(rom: SimpleRom): string {
+    return `${rom.platform_fs_slug}/${rom.fs_name}`;
+  }
+
+  async function checkLocalFile(
+    rom: SimpleRom,
+    force = false,
+  ): Promise<boolean> {
+    if (!isRommateDesktop()) return false;
+
+    const key = fileKey(rom);
+    const checkedAt = localFileCheckedAt.value[key] ?? 0;
+    if (
+      !force &&
+      Object.hasOwn(localFiles.value, key) &&
+      Date.now() - checkedAt < LOCAL_FILE_CACHE_MS
+    ) {
+      return localFiles.value[key] ?? false;
+    }
+
+    const pending = checks.get(key);
+    if (pending) return pending;
+
+    const check = isNativeRomDownloaded(rom.fs_name, rom.platform_fs_slug)
+      .then((downloaded) => {
+        localFiles.value[key] = downloaded;
+        localFileCheckedAt.value[key] = Date.now();
+        return downloaded;
+      })
+      .catch(() => {
+        console.error("[download] Could not check the local ROM file.");
+        localFiles.value[key] = false;
+        localFileCheckedAt.value[key] = Date.now();
+        return false;
+      })
+      .finally(() => checks.delete(key));
+
+    checks.set(key, check);
+    return check;
+  }
+
+  function finishDownload(
+    key: string,
+    event: Extract<NativeDownloadEvent, { event: "finished" | "cancelled" }>,
+  ) {
+    pendingCancellations.delete(event.id);
+    delete downloads.value[key];
+    localFiles.value[key] = event.event === "finished";
+    localFileCheckedAt.value[key] = Date.now();
+  }
+
+  function downloadRom(rom: SimpleRom): Promise<void> {
+    if (!isRommateDesktop()) {
+      return Promise.reject(
+        new Error("Native ROM downloads are only available in Rommate."),
+      );
+    }
+
+    const active = activeDownloads.get(fileKey(rom));
+    if (active) return active;
+    return startDownload(rom);
+  }
+
+  function cancelDownload(id: string): Promise<void> {
+    const download = Object.values(downloads.value).find(
+      (activeDownload) => activeDownload.id === id,
+    );
+    if (!download) return Promise.resolve();
+    if (download.event === "waiting") {
+      pendingCancellations.add(id);
+      return Promise.resolve();
+    }
+    return cancelNativeRomDownload(id);
+  }
+
+  function startDownload(rom: SimpleRom): Promise<void> {
+    const key = fileKey(rom);
+    const active = activeDownloads.get(key);
+    if (active) return active;
+
+    const downloadId = `rom-${rom.id}-${Date.now()}-${++nextDownloadId}`;
+
+    let resolveTask!: () => void;
+    let rejectTask!: (error: Error) => void;
+    const task = new Promise<void>((resolve, reject) => {
+      resolveTask = resolve;
+      rejectTask = reject;
+    });
+    let trackedTask: Promise<void>;
+    trackedTask = task.finally(() => {
+      if (activeDownloads.get(key) === trackedTask) {
+        activeDownloads.delete(key);
+      }
+    });
+    activeDownloads.set(key, trackedTask);
+    localFiles.value[key] = false;
+    downloads.value[key] = {
+      id: downloadId,
+      event: "waiting",
+      downloaded: 0,
+      progress: 0,
+      speed: 0,
+    };
+
+    let settled = false;
+    const resolveOnce = () => {
+      if (settled) return;
+      settled = true;
+      resolveTask();
+    };
+    const rejectOnce = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      rejectTask(error);
+    };
+    const onEvent = (event: NativeDownloadEvent) => {
+      if (event.id !== downloadId) return;
+
+      if (event.event === "waiting" || event.event === "started") {
+        downloads.value[key] = {
+          id: downloadId,
+          event: event.event,
+          downloaded: 0,
+          progress: 0,
+          speed: 0,
+        };
+        if (
+          event.event === "started" &&
+          pendingCancellations.delete(downloadId)
+        ) {
+          void cancelNativeRomDownload(downloadId).catch(() => {
+            console.error(
+              "[download] Could not cancel the native ROM download.",
+            );
+          });
+        }
+        return;
+      }
+
+      if (event.event === "progress") {
+        downloads.value[key] = {
+          id: downloadId,
+          event: "progress",
+          downloaded: event.downloaded,
+          progress: event.progress,
+          speed: event.speed,
+        };
+        return;
+      }
+
+      if (event.event === "finished" || event.event === "cancelled") {
+        finishDownload(key, event);
+        resolveOnce();
+        return;
+      }
+
+      delete downloads.value[key];
+      pendingCancellations.delete(downloadId);
+      localFiles.value[key] = false;
+      localFileCheckedAt.value[key] = Date.now();
+      rejectOnce(new Error("The native download failed."));
+    };
+
+    void startNativeRomDownload(downloadId, rom.id, onEvent).catch(
+      (error: unknown) => {
+        if (settled) return;
+        delete downloads.value[key];
+        pendingCancellations.delete(downloadId);
+        localFiles.value[key] = false;
+        localFileCheckedAt.value[key] = Date.now();
+        rejectOnce(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+
+    return trackedTask;
+  }
+
+  return {
+    localFiles,
+    downloads,
+    checkLocalFile,
+    downloadRom,
+    cancelDownload,
+  };
+});

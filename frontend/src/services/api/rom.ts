@@ -25,6 +25,7 @@ import type {
 } from "@/__generated__";
 import { type CustomLimitOffsetPage_SimpleRomSchema_ as GetRomsResponse } from "@/__generated__/models/CustomLimitOffsetPage_SimpleRomSchema_";
 import api from "@/services/api";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import socket from "@/services/socket";
 import type { PlatformFilterLogic } from "@/stores/galleryFilter";
 import storeUpload from "@/stores/upload";
@@ -724,7 +725,9 @@ async function bulkDownloadRoms({
   }
   if (filename) queryParams.append("filename", filename);
 
-  return triggerFileDownload(`/api/roms/download?${queryParams.toString()}`);
+  return triggerFileDownload(
+    getRommProxyUrl(`/api/roms/download?${queryParams.toString()}`),
+  );
 }
 
 export type UpdateRom = SimpleRom & {

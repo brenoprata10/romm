@@ -43,6 +43,8 @@
   "dependencies": {
     "@floating-ui/vue": "^2.0.0",
     "@mdi/font": "7.4.47",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@vueuse/core": "^15.0.0",
     "@vueuse/integrations": "^15.0.0",
     "@zxing/browser": "^0.2.0",
@@ -71,7 +73,6 @@
     "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.0",
-    "@posthog/coherence": "^1.13.0",
     "@storybook/addon-a11y": "^10.6.7",
     "@storybook/addon-docs": "^10.6.7",
     "@storybook/addon-themes": "^10.6.7",

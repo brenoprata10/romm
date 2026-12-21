@@ -8,7 +8,8 @@
 //   play        → launch the in-browser player; an `<a href>` to it with
 //                 `link`, so it opens in a new tab like any link
 //   stream      → launch the streaming player; same `link` treatment
-//   download    → direct download link click
+//   download    → native streamed download in Rommate, browser download
+//                 otherwise
 //   copy-link   → copy the API download URL to clipboard; falls back to
 //                 a dialog that shows the link when clipboard is denied
 //   qr          → emit showQRCodeDialog (only meaningful for NDS today)
@@ -38,18 +39,21 @@
 //
 // `withLabel` turns the button into a pill with "Play" / "Download" /
 // etc. text next to the icon, matching the GameDetails Play CTA.
-import { computed, inject, ref, toRef } from "vue";
+import { computed, inject, onMounted, ref, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { RomUserStatus } from "@/__generated__";
+import DownloadProgressAction from "@/components/GameActions/DownloadProgressAction.vue";
 import GameActionsList from "@/components/GameActions/GameActionsList.vue";
 import GameMetricsSections from "@/components/GameActions/GameMetricsSections.vue";
 import { useBreakpoint } from "@/composables/useBreakpoint";
 import { useEmitterEvent } from "@/composables/useEmitterEvent";
 import { GAME_ACTIONS_KEY, useGameActions } from "@/composables/useGameActions";
-import { RDivider, RIcon, RMenu, RMenuItem, RTooltip } from "@/lib";
+import { isRommateDesktop } from "@/services/desktopServer";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import type { SimpleRom } from "@/stores/roms";
 import { romStatusMap } from "@/utils";
 import { opensInNewContext } from "@/utils/mouseGestures";
+import { RDivider, RIcon, RMenu, RMenuItem, RTooltip } from "@/lib";
 import {
   ENUM_KEYS,
   FLAG_KEYS,
@@ -115,6 +119,8 @@ interface Props {
    * are links themselves (the GameCard), where a nested anchor is invalid.
    */
   link?: boolean;
+  /** Explicit width for the active download treatment. */
+  downloadProgressWidth?: number | string | undefined;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -124,6 +130,7 @@ const props = withDefaults(defineProps<Props>(), {
   orientation: "horizontal",
   withMetrics: false,
   link: false,
+  downloadProgressWidth: undefined,
 });
 
 const { smAndDown } = useBreakpoint();
@@ -137,6 +144,55 @@ const romRef = toRef(props, "rom");
 // the same rom this button receives, so behaviour is identical.
 const sharedActions = inject(GAME_ACTIONS_KEY, null);
 const actions = sharedActions ?? useGameActions(() => romRef.value);
+const nativeDownloads = useNativeDownloadsStore();
+const nativeFileKey = computed(
+  () => `${props.rom.platform_fs_slug}/${props.rom.fs_name}`,
+);
+const activeDownload = computed(
+  () => nativeDownloads.downloads[nativeFileKey.value] ?? null,
+);
+const isLocalRomDownloaded = computed(
+  () =>
+    isRommateDesktop() &&
+    nativeDownloads.localFiles[nativeFileKey.value] === true,
+);
+const downloadIndeterminate = computed(() => {
+  const download = activeDownload.value;
+  return Boolean(
+    download &&
+      (download.event !== "progress" ||
+        (props.rom.fs_size_bytes <= 0 && download.progress === 0)),
+  );
+});
+const downloadProgressSize = computed<"small" | "default" | "large">(() => {
+  if (sizeIsSmall(props.size)) return "small";
+  if (props.size === "large" || props.size === "x-large") return "large";
+  return "default";
+});
+const isLocalRetroArchReady = computed(
+  () => isLocalRomDownloaded.value && actions.canInstallLocally.value,
+);
+const actionVariant = computed(() =>
+  props.action === "download" &&
+  isLocalRomDownloaded.value &&
+  !isLocalRetroArchReady.value
+    ? "emphasized"
+    : props.variant,
+);
+onMounted(() => {
+  if (props.action === "download" && isRommateDesktop()) {
+    void nativeDownloads.checkLocalFile(props.rom);
+  }
+});
+
+function cancelDownload(): void {
+  const download = activeDownload.value;
+  if (!download) return;
+
+  void nativeDownloads.cancelDownload(download.id).catch(() => {
+    console.error("[download] Could not cancel the native ROM download.");
+  });
+}
 
 const enumStatus = computed<RomUserStatus | null>(
   () => props.rom.rom_user?.status ?? null,
@@ -164,7 +220,12 @@ type Preset = {
   active: boolean;
   /** Renders an <img> in place of the mdi glyph (e.g. the Flashpoint logo). */
   image?: string;
+  forceLabel?: boolean;
 };
+
+function sizeIsSmall(value: Props["size"]): boolean {
+  return value === "small" || value === "x-small";
+}
 
 // Presentation metadata per action: icon swaps when active, different
 // aria labels, different click handlers. Written as an if-chain instead
@@ -198,9 +259,31 @@ const preset = computed<Preset>(() => {
     };
   }
   if (props.action === "download") {
+    if (isLocalRetroArchReady.value) {
+      return {
+        icon: "mdi-play",
+        image: "/assets/retroarch.svg",
+        label: t("play.play-native"),
+        activeIcon: null,
+        onClick: () => void actions.playDownloadedLocally(),
+        active: false,
+        forceLabel: true,
+      };
+    }
+    if (isLocalRomDownloaded.value) {
+      return {
+        icon: "mdi-folder-open-outline",
+        label: t("rom.open-folder-location"),
+        activeIcon: null,
+        onClick: () => void actions.openDownloadDirectory(),
+        active: false,
+      };
+    }
     return {
-      icon: "mdi-download-outline",
-      label: t("rom.download"),
+      icon: "mdi-download",
+      label: actions.canInstallLocally.value
+        ? t("rom.install")
+        : t("rom.download"),
       activeIcon: null,
       onClick: actions.download,
       active: false,
@@ -303,6 +386,9 @@ const preset = computed<Preset>(() => {
   };
 });
 
+const showLabel = computed(
+  () => props.withLabel || preset.value.forceLabel === true,
+);
 const displayedIcon = computed(
   () => (preset.value.active && preset.value.activeIcon) || preset.value.icon,
 );
@@ -530,6 +616,19 @@ function onClick(e: MouseEvent) {
     </template>
   </RMenu>
 
+  <DownloadProgressAction
+    v-else-if="action === 'download' && activeDownload"
+    :progress="activeDownload.progress"
+    :downloaded="activeDownload.downloaded"
+    :total="rom.fs_size_bytes"
+    :indeterminate="downloadIndeterminate"
+    :label="t('rom.download')"
+    :cancel-label="t('common.cancel')"
+    :size="downloadProgressSize"
+    :width="downloadProgressWidth"
+    @cancel="cancelDownload"
+  />
+
   <!-- Plain action: direct click, or a real anchor for a linked launch. -->
   <component
     :is="linkHref ? 'a' : 'button'"
@@ -539,10 +638,10 @@ function onClick(e: MouseEvent) {
     class="r-game-btn"
     :class="[
       `r-game-btn--${size}`,
-      `r-game-btn--${variant}`,
+      `r-game-btn--${actionVariant}`,
       `r-game-btn--action-${action}`,
       {
-        'r-game-btn--labelled': withLabel,
+        'r-game-btn--labelled': showLabel,
         'r-game-btn--active': preset.active,
         [`r-game-btn--active-${action}`]: preset.active,
         'r-game-btn--pinned': pinned,
@@ -558,11 +657,11 @@ function onClick(e: MouseEvent) {
       class="r-game-btn__img"
     />
     <RIcon v-else :icon="displayedIcon" />
-    <span v-if="withLabel" class="r-game-btn__label">
+    <span v-if="showLabel" class="r-game-btn__label">
       {{ preset.label }}
     </span>
     <RTooltip
-      v-if="!withLabel"
+      v-if="!showLabel"
       activator="parent"
       :text="preset.label"
       location="top"
@@ -607,7 +706,6 @@ function onClick(e: MouseEvent) {
 .r-game-btn:active {
   transform: scale(0.94);
 }
-
 /* Size ladder: circular unless `--labelled`. Matches the
    x-small/small/default/large/x-large vocabulary used across primitives. */
 .r-game-btn--x-small {
@@ -726,6 +824,9 @@ function onClick(e: MouseEvent) {
   background: var(--r-color-overlay-emphasis-bg) !important;
   border-color: var(--r-color-overlay-emphasis-bg) !important;
   color: var(--r-color-overlay-emphasis-fg) !important;
+}
+.r-game-btn--emphasized.r-game-btn--action-download .r-game-btn__img {
+  filter: brightness(0);
 }
 .r-game-btn--emphasized:hover {
   background: var(--r-color-overlay-emphasis-bg-hover) !important;

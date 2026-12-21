@@ -1,4 +1,5 @@
 import type { RomFileSchema } from "@/__generated__";
+import { getRommProxyUrl } from "@/services/desktopServer";
 import { FRONTEND_RESOURCES_PATH } from "@/utils";
 
 /** A file name's last extension, lowercased and without the dot ("" when it has none). */
@@ -8,7 +9,9 @@ export function fileExtension(name: string): string {
 }
 
 export function romFileUrl(fileId: number, fileName: string): string {
-  return `/api/roms/${fileId}/files/content/${encodeURIComponent(fileName)}`;
+  return getRommProxyUrl(
+    `/api/roms/${fileId}/files/content/${encodeURIComponent(fileName)}`,
+  );
 }
 
 // Keyed on the file's own timestamp: a rescan that replaces the file on disk

@@ -5,11 +5,40 @@ import { romFixture } from "@/utils/rom.fixtures";
 import GameActionButton from "./GameActionButton.vue";
 
 const play = vi.fn();
+const playDownloadedLocally = vi.fn();
 const openInSteam = vi.fn();
 const openInFlashpoint = vi.fn();
+const openDownloadDirectory = vi.fn();
 const needsLaunchConfirm = { value: false };
+const desktop = vi.hoisted(() => ({ value: false }));
+const retroarchSupported = vi.hoisted(() => ({ value: true }));
+const nativeDownloadState = vi.hoisted(() => ({
+  localFiles: {} as Record<string, boolean>,
+  downloads: {} as Record<
+    string,
+    {
+      id: string;
+      event: "waiting" | "started" | "progress";
+      downloaded: number;
+      progress: number;
+      speed: number;
+    }
+  >,
+  checkLocalFile: vi.fn(),
+  cancelDownload: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("vue-i18n");
+vi.mock("@/services/desktopServer", () => ({
+  getRommProxyUrl: (path: string) => path,
+  isRommateDesktop: () => desktop.value,
+}));
+vi.mock("@/services/retroarch", () => ({
+  canPlayWithRetroArch: () => retroarchSupported.value,
+}));
+vi.mock("@/stores/nativeDownloads", () => ({
+  useNativeDownloadsStore: () => nativeDownloadState,
+}));
 
 vi.mock("@/composables/useBreakpoint", () => ({
   useBreakpoint: () => ({ smAndDown: ref(false) }),
@@ -19,6 +48,13 @@ vi.mock("@/composables/useGameActions", () => ({
   GAME_ACTIONS_KEY: Symbol("game-actions"),
   useGameActions: () => ({
     play,
+    playDownloadedLocally,
+    openDownloadDirectory,
+    canInstallLocally: {
+      get value() {
+        return desktop.value && retroarchSupported.value;
+      },
+    },
     openInSteam,
     openInFlashpoint,
     needsLaunchConfirm,
@@ -35,7 +71,12 @@ type Props = InstanceType<typeof GameActionButton>["$props"];
 function mountBtn(props: Partial<Props> = {}) {
   return mount(GameActionButton, {
     props: { rom: romFixture({ id: 1 }), action: "play", ...props },
-    global: { stubs: { RIcon: true, RTooltip: true } },
+    global: {
+      stubs: {
+        RIcon: true,
+        RTooltip: true,
+      },
+    },
   });
 }
 
@@ -59,6 +100,13 @@ function click(el: Element, init: MouseEventInit = {}): boolean {
 
 beforeEach(() => {
   needsLaunchConfirm.value = false;
+  desktop.value = false;
+  retroarchSupported.value = true;
+  nativeDownloadState.localFiles = {};
+  nativeDownloadState.downloads = {};
+  nativeDownloadState.checkLocalFile.mockReset();
+  nativeDownloadState.cancelDownload.mockReset().mockResolvedValue();
+  playDownloadedLocally.mockReset();
 });
 
 describe("GameActionButton: launch links", () => {
@@ -136,5 +184,108 @@ describe("GameActionButton: launch links", () => {
 
     expect(wrapper.find("button.r-game-btn").exists()).toBe(true);
     expect(wrapper.find("a").exists()).toBe(false);
+  });
+
+  it("labels a playable desktop ROM Install", () => {
+    desktop.value = true;
+    const wrapper = mountBtn({
+      action: "download",
+      withLabel: true,
+      variant: "emphasized",
+    });
+
+    expect(wrapper.get("button.r-game-btn").attributes("aria-label")).toBe(
+      "rom.install",
+    );
+    expect(wrapper.get(".r-game-btn__label").text()).toBe("rom.install");
+    expect(wrapper.get("button.r-game-btn").classes()).toContain(
+      "r-game-btn--emphasized",
+    );
+  });
+
+  it("keeps the standard Download action when the platform cannot be played", () => {
+    desktop.value = true;
+    retroarchSupported.value = false;
+    const wrapper = mountBtn({
+      action: "download",
+      withLabel: true,
+    });
+
+    expect(wrapper.get("button.r-game-btn").attributes("aria-label")).toBe(
+      "rom.download",
+    );
+    expect(wrapper.get(".r-game-btn__label").text()).toBe("rom.download");
+  });
+
+  it("replaces Download with byte progress and cancels the active download", async () => {
+    desktop.value = true;
+    nativeDownloadState.downloads["/Game"] = {
+      id: "download-1",
+      event: "progress",
+      downloaded: 512,
+      progress: 50,
+      speed: 1,
+    };
+    const wrapper = mountBtn({
+      action: "download",
+      rom: romFixture({ id: 1, fs_size_bytes: 1024 }),
+      downloadProgressWidth: "15rem",
+    });
+
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(true);
+    expect(wrapper.get(".r-download-action__amount").text()).toBe(
+      "512 B / 1 KB",
+    );
+    expect(wrapper.get(".r-download-action").attributes("style")).toContain(
+      "--download-action-width: 15rem",
+    );
+    const cancel = wrapper.get(".r-download-action__cancel");
+    expect(cancel.attributes("disabled")).toBeUndefined();
+    expect(cancel.attributes("aria-label")).toBe("common.cancel");
+    await cancel.trigger("click");
+    expect(nativeDownloadState.cancelDownload).toHaveBeenCalledWith(
+      "download-1",
+    );
+  });
+
+  it("replaces the download action with local RetroArch play when present", () => {
+    desktop.value = true;
+    nativeDownloadState.localFiles["/Game"] = true;
+    const wrapper = mountBtn({ action: "download" });
+    const button = wrapper.get("button.r-game-btn");
+
+    expect(button.attributes("aria-label")).toBe("play.play-native");
+    expect(button.get("img").attributes("src")).toBe("/assets/retroarch.svg");
+    expect(button.text()).toBe("play.play-native");
+    click(button.element);
+    expect(playDownloadedLocally).toHaveBeenCalledOnce();
+  });
+
+  it("opens the downloaded ROM's folder when the platform is unsupported", () => {
+    desktop.value = true;
+    retroarchSupported.value = false;
+    nativeDownloadState.localFiles["/Game"] = true;
+    const wrapper = mountBtn({
+      action: "download",
+      withLabel: true,
+      variant: "emphasized",
+    });
+    const button = wrapper.get("button.r-game-btn");
+
+    expect(button.attributes("aria-label")).toBe("rom.open-folder-location");
+    expect(button.get(".r-game-btn__label").text()).toBe(
+      "rom.open-folder-location",
+    );
+    expect(button.classes()).toContain("r-game-btn--emphasized");
+    click(button.element);
+    expect(openDownloadDirectory).toHaveBeenCalledOnce();
+  });
+
+  it("checks the local file when the desktop download action mounts", () => {
+    desktop.value = true;
+
+    mountBtn({ action: "download" });
+
+    expect(nativeDownloadState.checkLocalFile).toHaveBeenCalledOnce();
   });
 });

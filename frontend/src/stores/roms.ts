@@ -78,6 +78,10 @@ export default defineStore("roms", {
       this.setContinuePlayingRoms(items);
       return items;
     },
+    async refreshContinuePlayingRoms(): Promise<SimpleRom[]> {
+      await cachedApiService.clearRecentPlayedRomsCache();
+      return this.fetchContinuePlayingRoms();
+    },
     addToRecent(rom: SimpleRom) {
       this.recentRoms = [rom, ...this.recentRoms];
       void cachedApiService.clearRecentRomsCache();

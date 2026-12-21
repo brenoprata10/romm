@@ -1,22 +1,33 @@
 import { useDebounceFn } from "@vueuse/core";
 import { computed, effectScope, onScopeDispose, ref } from "vue";
 import { useSocketEvent } from "@/composables/useSocketEvent";
+import { isRommateDesktop } from "@/services/desktopServer";
 import socket from "@/services/socket";
 
 const UPGRADE_RECHECK_MS = 2500;
 
 export function transportLooksDegraded(
   transportName: string | undefined,
+  isDesktopApp = false,
 ): boolean {
-  return transportName === "polling";
+  return !isDesktopApp && transportName === "polling";
+}
+
+export function shouldShowSocketTransportWarning(
+  isDesktopApp: boolean,
+  degraded: boolean,
+): boolean {
+  return !isDesktopApp && degraded;
 }
 
 const websocketDegraded = ref(false);
+const desktopApp = isRommateDesktop();
 let installed = false;
 
 function syncDegradedFromTransport() {
   websocketDegraded.value = transportLooksDegraded(
     socket.io?.engine?.transport?.name,
+    desktopApp,
   );
 }
 
@@ -50,7 +61,9 @@ function install() {
     };
 
     const onConnectError = useDebounceFn(() => {
-      websocketDegraded.value = true;
+      if (!desktopApp) {
+        websocketDegraded.value = true;
+      }
     }, 300);
 
     useSocketEvent("connect", onConnect, { connect: false });
@@ -72,7 +85,9 @@ export function useSocketTransportHealth() {
     install();
   }
 
-  const isWebSocketDegraded = computed(() => websocketDegraded.value);
+  const isWebSocketDegraded = computed(
+    () => shouldShowSocketTransportWarning(desktopApp, websocketDegraded.value),
+  );
 
   function retryWebSocket() {
     if (socket.connected) {

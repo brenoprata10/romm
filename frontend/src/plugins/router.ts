@@ -457,6 +457,18 @@ router.beforeEach((to, from, next) => {
       return currentRoute !== "setup" ? next({ name: ROUTES.SETUP }) : next();
     }
 
+    if (currentRoute === ROUTES.LOGIN && user.value) {
+      const requestedPath = to.query.next;
+      if (
+        typeof requestedPath === "string" &&
+        requestedPath.startsWith("/") &&
+        !requestedPath.startsWith("//")
+      ) {
+        return next(requestedPath);
+      }
+      return next({ name: ROUTES.HOME });
+    }
+
     // Handle authentication: unauth'd users visiting a non-exempt route
     // land on /login. Without this branch, they fall through to the
     // permission check below, fail it, get redirected to the catch-all 404
