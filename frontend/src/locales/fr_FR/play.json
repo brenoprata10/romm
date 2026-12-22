@@ -134,6 +134,7 @@
   "native-launch-failed": "Impossible de lancer {name}",
   "native-preparing": "Préparation de {emulator}",
   "native-retroarch-core-missing": "Le cœur RetroArch {core} est manquant. Installez-le via Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Le jeu {name} a été téléchargé",
   "native-running": "{name} est en cours d'exécution",
   "native-save-archived": "La sauvegarde de {name} a été conservée à part, RomM en a une plus récente",
   "native-save-deleted": "Sauvegarde de {name} supprimée, elle a été effacée dans RomM",

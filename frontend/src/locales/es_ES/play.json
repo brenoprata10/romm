@@ -134,6 +134,7 @@
   "native-launch-failed": "No se pudo iniciar {name}",
   "native-preparing": "Preparando {emulator}",
   "native-retroarch-core-missing": "Falta el núcleo {core} de RetroArch. Instálalo desde Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Se ha descargado el juego {name}",
   "native-running": "{name} se está ejecutando",
   "native-save-archived": "La partida guardada de {name} se ha guardado aparte, RomM tiene una más reciente",
   "native-save-deleted": "Partida guardada de {name} eliminada, se borró en RomM",

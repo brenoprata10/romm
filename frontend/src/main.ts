@@ -12,6 +12,7 @@ import {
   finishRememberedLogin,
   rememberAfterLogin,
 } from "@/services/desktopAuth";
+import { initializeDesktopNotifications } from "@/services/desktopNotifications";
 import identityApi from "@/services/api/identity";
 import { getRommTarget, isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
@@ -103,6 +104,7 @@ async function initializeDesktopServer(): Promise<boolean> {
 
 async function initializeApp() {
   const app = createApp(App);
+  await initializeDesktopNotifications();
 
   // Register pinia + i18n + emitter
   registerPlugins(app);

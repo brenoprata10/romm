@@ -134,6 +134,7 @@
   "native-launch-failed": "Could not start {name}",
   "native-preparing": "Setting up {emulator}",
   "native-retroarch-core-missing": "RetroArch core {core} is missing. Install it via Online Updater > Core Downloader.",
+  "native-rom-downloaded": "{name} has been downloaded",
   "native-running": "{name} is running",
   "native-save-archived": "Kept {name}'s save aside, RomM has newer progress",
   "native-save-deleted": "Removed {name}'s save because it was deleted in RomM",

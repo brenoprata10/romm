@@ -5,6 +5,8 @@ import type { SimpleRom } from "@/stores/roms";
 import { romFixture } from "@/utils/rom.fixtures";
 
 const desktop = vi.hoisted(() => ({ value: true }));
+const notifyRomDownloadCompleted = vi.fn();
+const setDesktopDownloadProgress = vi.fn();
 const isNativeRomDownloaded = vi.fn(
   (_fileName: string, _platformSlug: string) => Promise.resolve(false),
 );
@@ -23,6 +25,12 @@ const startNativeRomDownload = vi.fn(
 vi.mock("@/services/desktopServer", () => ({
   isRommateDesktop: () => desktop.value,
 }));
+vi.mock("@/services/desktopNotifications", () => ({
+  notifyRomDownloadCompleted,
+}));
+vi.mock("@/services/desktopDownloadProgress", () => ({
+  setDesktopDownloadProgress,
+}));
 vi.mock("@/services/tauriDownloads", () => ({
   cancelNativeRomDownload,
   deleteNativeRom,
@@ -36,6 +44,7 @@ function rom(overrides: Partial<SimpleRom> = {}): SimpleRom {
   return romFixture({
     id: 7,
     fs_name: "game.sfc",
+    name: "Metroid",
     platform_fs_slug: "snes",
     fs_size_bytes: 1024,
     ...overrides,
@@ -46,6 +55,8 @@ describe("native ROM downloads", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     desktop.value = true;
+    notifyRomDownloadCompleted.mockReset();
+    setDesktopDownloadProgress.mockReset().mockResolvedValue(undefined);
     deleteNativeRom.mockReset().mockResolvedValue();
     isNativeRomDownloaded.mockReset().mockResolvedValue(false);
     cancelNativeRomDownload.mockReset().mockResolvedValue();
@@ -158,12 +169,65 @@ describe("native ROM downloads", () => {
       speed: 0,
     });
     expect(store.localFiles["snes/game.sfc"]).toBe(true);
+    expect(notifyRomDownloadCompleted).toHaveBeenCalledWith("Metroid");
 
     await store.cancelDownload(id!);
     expect(cancelNativeRomDownload).not.toHaveBeenCalled();
 
     store.dismissDownload(id!);
     expect(store.downloads["snes/game.sfc"]).toBeUndefined();
+  });
+
+  it("shows the oldest download and advances to the next one on completion", async () => {
+    const emitters: Array<(event: NativeDownloadEvent) => void> = [];
+    startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
+      emitters.push(onEvent);
+      return Promise.resolve();
+    });
+
+    const store = useNativeDownloadsStore();
+    const firstPending = store.downloadRom(rom());
+    const secondRom = rom({
+      id: 8,
+      fs_name: "second.sfc",
+      name: "Second",
+    });
+    const secondPending = store.downloadRom(secondRom);
+
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledTimes(2),
+    );
+    const firstId = store.downloads["snes/game.sfc"]?.id;
+    const secondId = store.downloads["snes/second.sfc"]?.id;
+    expect(firstId).toBeTruthy();
+    expect(secondId).toBeTruthy();
+
+    emitters[0]?.({ event: "started", id: firstId! });
+    emitters[1]?.({ event: "started", id: secondId! });
+    emitters[0]?.({
+      event: "progress",
+      id: firstId!,
+      downloaded: 400,
+      progress: 40,
+      speed: 1,
+    });
+    emitters[1]?.({
+      event: "progress",
+      id: secondId!,
+      downloaded: 750,
+      progress: 75,
+      speed: 1,
+    });
+
+    expect(setDesktopDownloadProgress).toHaveBeenLastCalledWith(40, false);
+
+    emitters[0]?.({ event: "finished", id: firstId! });
+    await expect(firstPending).resolves.toBeUndefined();
+    expect(setDesktopDownloadProgress).toHaveBeenLastCalledWith(75, false);
+
+    emitters[1]?.({ event: "cancelled", id: secondId! });
+    await expect(secondPending).resolves.toBeUndefined();
+    expect(setDesktopDownloadProgress).toHaveBeenLastCalledWith(null);
   });
 
   it("clears failed downloads and rejects with the native error", async () => {
@@ -184,6 +248,7 @@ describe("native ROM downloads", () => {
     await expect(pending).rejects.toThrow("native download failed");
     expect(store.downloads["snes/game.sfc"]).toBeUndefined();
     expect(store.localFiles["snes/game.sfc"]).toBe(false);
+    expect(notifyRomDownloadCompleted).not.toHaveBeenCalled();
   });
 
   it("waits until the native stream starts before cancelling", async () => {
@@ -209,6 +274,7 @@ describe("native ROM downloads", () => {
 
     emit?.({ event: "cancelled", id: id! });
     await expect(pending).resolves.toBeUndefined();
+    expect(notifyRomDownloadCompleted).not.toHaveBeenCalled();
   });
 
   it("requests cancellation immediately once the native stream has started", async () => {

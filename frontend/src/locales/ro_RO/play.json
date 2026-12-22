@@ -134,6 +134,7 @@
   "native-launch-failed": "{name} nu a putut fi lansat",
   "native-preparing": "Se pregătește {emulator}",
   "native-retroarch-core-missing": "Lipsește nucleul RetroArch {core}. Instalează-l din Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Jocul {name} a fost descărcat",
   "native-running": "{name} rulează",
   "native-save-archived": "Salvarea pentru {name} a fost păstrată separat, RomM are una mai nouă",
   "native-save-deleted": "Salvarea pentru {name} a fost eliminată, a fost ștearsă în RomM",

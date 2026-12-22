@@ -1,6 +1,8 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { isRommateDesktop } from "@/services/desktopServer";
+import { setDesktopDownloadProgress } from "@/services/desktopDownloadProgress";
+import { notifyRomDownloadCompleted } from "@/services/desktopNotifications";
 import {
   cancelNativeRomDownload,
   deleteNativeRom,
@@ -28,7 +30,28 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const checks = new Map<string, Promise<boolean>>();
   const activeDownloads = new Map<string, Promise<void>>();
   const pendingCancellations = new Set<string>();
+  const downloadOrder = new Map<string, number>();
   let nextDownloadId = 0;
+
+  function updateNativeDownloadProgress(): void {
+    const oldestDownload = Object.values(downloads.value)
+      .filter((download) => download.event !== "finished")
+      .sort(
+        (left, right) =>
+          (downloadOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
+          (downloadOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+      )[0];
+
+    if (!oldestDownload) {
+      void setDesktopDownloadProgress(null);
+      return;
+    }
+
+    void setDesktopDownloadProgress(
+      oldestDownload.progress,
+      oldestDownload.event !== "progress" || oldestDownload.progress === 0,
+    );
+  }
 
   function fileKey(rom: SimpleRom): string {
     return `${rom.platform_fs_slug}/${rom.fs_name}`;
@@ -89,15 +112,22 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           progress: 100,
           speed: 0,
         };
+        void notifyRomDownloadCompleted(
+          download.rom.name ?? download.rom.fs_name_no_ext,
+        );
       }
+      downloadOrder.delete(event.id);
       localFiles.value[key] = true;
       localFileCheckedAt.value[key] = Date.now();
+      updateNativeDownloadProgress();
       return;
     }
 
     delete downloads.value[key];
+    downloadOrder.delete(event.id);
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
+    updateNativeDownloadProgress();
   }
 
   function downloadRom(rom: SimpleRom): Promise<void> {
@@ -152,6 +182,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     if (active) return active;
 
     const downloadId = `rom-${rom.id}-${Date.now()}-${++nextDownloadId}`;
+    downloadOrder.set(downloadId, nextDownloadId);
 
     let resolveTask!: () => void;
     let rejectTask!: (error: Error) => void;
@@ -174,6 +205,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       progress: 0,
       speed: 0,
     };
+    updateNativeDownloadProgress();
 
     let settled = false;
     const resolveOnce = () => {
@@ -198,6 +230,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           progress: 0,
           speed: 0,
         };
+        updateNativeDownloadProgress();
         if (
           event.event === "started" &&
           pendingCancellations.delete(downloadId)
@@ -220,6 +253,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           progress: event.progress,
           speed: event.speed,
         };
+        updateNativeDownloadProgress();
         return;
       }
 
@@ -230,9 +264,11 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       }
 
       delete downloads.value[key];
+      downloadOrder.delete(downloadId);
       pendingCancellations.delete(downloadId);
       localFiles.value[key] = false;
       localFileCheckedAt.value[key] = Date.now();
+      updateNativeDownloadProgress();
       rejectOnce(new Error("The native download failed."));
     };
 
@@ -240,9 +276,11 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       (error: unknown) => {
         if (settled) return;
         delete downloads.value[key];
+        downloadOrder.delete(downloadId);
         pendingCancellations.delete(downloadId);
         localFiles.value[key] = false;
         localFileCheckedAt.value[key] = Date.now();
+        updateNativeDownloadProgress();
         rejectOnce(error instanceof Error ? error : new Error(String(error)));
       },
     );

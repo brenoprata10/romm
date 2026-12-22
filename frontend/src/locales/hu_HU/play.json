@@ -134,6 +134,7 @@
   "native-launch-failed": "A(z) {name} indítása nem sikerült",
   "native-preparing": "{emulator} előkészítése",
   "native-retroarch-core-missing": "Hiányzik a(z) {core} RetroArch-mag. Telepítsd az Online Updater > Core Downloader menüből.",
+  "native-rom-downloaded": "A(z) {name} játék letöltődött",
   "native-running": "A(z) {name} fut",
   "native-save-archived": "A(z) {name} mentése külön került megőrzésre, a RomM-ban újabb előrehaladás van",
   "native-save-deleted": "A(z) {name} mentése eltávolítva, mert törölték a RomM-ban",

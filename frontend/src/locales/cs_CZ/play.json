@@ -134,6 +134,7 @@
   "native-launch-failed": "Hru {name} nelze spustit",
   "native-preparing": "Připravuje se {emulator}",
   "native-retroarch-core-missing": "Jádro RetroArch {core} chybí. Nainstalujte ho přes Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Hra {name} byla stažena",
   "native-running": "{name} běží",
   "native-save-archived": "Uložená pozice pro {name} byla uložena zvlášť, RomM má novější postup",
   "native-save-deleted": "Uložená pozice pro {name} byla odstraněna, protože byla smazána v RomM",

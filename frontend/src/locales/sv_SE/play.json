@@ -134,6 +134,7 @@
   "native-launch-failed": "Kunde inte starta {name}",
   "native-preparing": "Förbereder {emulator}",
   "native-retroarch-core-missing": "RetroArch-kärnan {core} saknas. Installera den via Online Updater > Core Downloader.",
+  "native-rom-downloaded": "{name} har laddats ned",
   "native-running": "{name} körs",
   "native-save-archived": "Sparfilen för {name} har arkiverats eftersom RomM har nyare framsteg",
   "native-save-deleted": "Sparfilen för {name} togs bort eftersom den har raderats i RomM",

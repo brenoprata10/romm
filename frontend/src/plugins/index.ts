@@ -4,6 +4,8 @@ import i18n from "@/locales";
 import type { Events } from "@/types/emitter";
 import pinia from "./pinia";
 
+export const emitter = mitt<Events>();
+
 export function registerPlugins(app: App) {
-  app.use(pinia).use(i18n).provide("emitter", mitt<Events>());
+  app.use(pinia).use(i18n).provide("emitter", emitter);
 }

@@ -134,6 +134,7 @@
   "native-launch-failed": "{name} konnte nicht gestartet werden",
   "native-preparing": "{emulator} wird eingerichtet",
   "native-retroarch-core-missing": "Das RetroArch-Core {core} fehlt. Installiere es über Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Das Spiel {name} wurde heruntergeladen",
   "native-running": "{name} läuft",
   "native-save-archived": "Der Spielstand für {name} wurde separat gespeichert, RomM hat neueren Fortschritt",
   "native-save-deleted": "Spielstand für {name} entfernt, er wurde in RomM gelöscht",

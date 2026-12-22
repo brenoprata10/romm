@@ -134,6 +134,7 @@
   "native-launch-failed": "{name} не можа да бъде стартирана",
   "native-preparing": "Подготвяне на {emulator}",
   "native-retroarch-core-missing": "Липсва ядрото {core} за RetroArch. Инсталирайте го от Online Updater > Core Downloader.",
+  "native-rom-downloaded": "Играта {name} е изтеглена",
   "native-running": "{name} е стартирана",
   "native-save-archived": "Записът за {name} е запазен отделно, RomM има по-нов напредък",
   "native-save-deleted": "Записът за {name} е премахнат, защото е изтрит в RomM",
