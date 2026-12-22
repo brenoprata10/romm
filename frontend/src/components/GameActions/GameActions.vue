@@ -100,9 +100,7 @@ useGridNav(rootEl, {
       with-label
     />
     <RButton
-      v-if="
-        actions.canDeleteLocalDownload.value && actions.canInstallLocally.value
-      "
+      v-if="actions.canDeleteLocalDownload.value"
       :size="btnSize"
       variant="outlined"
       color="error"

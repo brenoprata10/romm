@@ -75,16 +75,17 @@ describe("GameActions local ROM deletion", () => {
     actions.deleteLocalDownload.mockReset();
   });
 
-  it("hides local deletion unless the native play action is available", () => {
+  it("hides local deletion when there is no downloaded local file", () => {
     actions.canInstallLocally.value = false;
-    actions.canDeleteLocalDownload.value = true;
+    actions.canDeleteLocalDownload.value = false;
 
     expect(mountActions().find(".game-actions__delete-local").exists()).toBe(
       false,
     );
   });
 
-  it("shows local deletion beside native play when the file is downloaded", async () => {
+  it("shows local deletion beside the local file action when downloaded", async () => {
+    actions.canInstallLocally.value = false;
     const wrapper = mountActions();
     expect(wrapper.find(".game-actions__delete-local").exists()).toBe(false);
 
