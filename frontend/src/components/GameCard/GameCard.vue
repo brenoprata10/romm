@@ -499,20 +499,6 @@ function onCardKeydown(e: KeyboardEvent) {
               action="download"
               size="small"
             />
-            <RButton
-              v-if="actions && actions.canDeleteLocalDownload.value"
-              size="small"
-              variant="outlined"
-              color="error"
-              surface
-              :rounded="true"
-              icon="mdi-delete-outline"
-              :tooltip="t('rom.local-file-delete')"
-              :aria-label="t('rom.local-file-delete')"
-              :loading="actions.localDownloadDeletePending.value"
-              :disabled="actions.localDownloadDeletePending.value"
-              @click.stop.prevent="actions.deleteLocalDownload"
-            />
             <GameActionButton :rom="rom" action="collection" size="small" />
             <GameActionButton :rom="rom" action="favorite" size="small" />
             <GameActionButton :rom="rom" action="more" size="small" />
