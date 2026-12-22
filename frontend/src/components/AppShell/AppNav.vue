@@ -11,8 +11,10 @@
 // destinations: they live in the user menu's Library group, keeping the
 // primary nav focused on browsing destinations.
 import { useWindowScroll } from "@vueuse/core";
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import NavigationControls from "@/components/AppShell/NavigationControls.vue";
 import ScanningIndicator from "@/components/AppShell/ScanningIndicator.vue";
 import UserMenu from "@/components/AppShell/UserMenu.vue";
 import { useBreakpoint } from "@/composables/useBreakpoint";
@@ -28,6 +30,28 @@ defineOptions({ inheritAttrs: false });
 const { navEl, collapsedTitle } = useNavTitle();
 const { t } = useI18n();
 const { smAndDown } = useBreakpoint();
+const router = useRouter();
+
+const canGoBack = ref(false);
+const canGoForward = ref(false);
+
+function syncHistoryAvailability() {
+  const { back, forward } = router.options.history.state;
+  canGoBack.value = back != null;
+  canGoForward.value = forward != null;
+}
+
+syncHistoryAvailability();
+const removeAfterEach = router.afterEach(syncHistoryAvailability);
+const removeOnError = router.onError(syncHistoryAvailability);
+onBeforeUnmount(() => {
+  removeAfterEach();
+  removeOnError();
+});
+
+function reloadPage() {
+  window.location.reload();
+}
 
 // Primary destinations + active-tab logic shared with BottomNav.
 const { destinations: tabs, activeId: activeTab } = useNavDestinations();
@@ -56,22 +80,31 @@ const scrolled = computed(
     }"
   >
     <nav class="r-nav">
-      <router-link to="/" class="r-nav__logo" :aria-label="t('common.home')">
-        <RImage
-          src="/assets/isotipo.svg"
-          alt="RomM isotipo"
-          aria-hidden="true"
-          class="r-nav__logo-mark"
-          :width="32"
+      <div class="r-nav__left">
+        <router-link to="/" class="r-nav__logo" :aria-label="t('common.home')">
+          <RImage
+            src="/assets/isotipo.svg"
+            alt="RomM isotipo"
+            aria-hidden="true"
+            class="r-nav__logo-mark"
+            :width="32"
+          />
+          <RImage
+            src="/assets/logotipo.svg"
+            alt="RomM logotipo"
+            aria-hidden="true"
+            class="r-nav__logo-word"
+            :width="70"
+          />
+        </router-link>
+        <NavigationControls
+          :can-go-back="canGoBack"
+          :can-go-forward="canGoForward"
+          @back="router.back()"
+          @forward="router.forward()"
+          @reload="reloadPage"
         />
-        <RImage
-          src="/assets/logotipo.svg"
-          alt="RomM logotipo"
-          aria-hidden="true"
-          class="r-nav__logo-word"
-          :width="70"
-        />
-      </router-link>
+      </div>
 
       <span
         v-if="smAndDown"
@@ -175,7 +208,6 @@ const scrolled = computed(
   text-decoration: none;
   color: var(--r-color-fg);
   flex-shrink: 0;
-  justify-self: start;
   transition: filter var(--r-motion-med) var(--r-motion-ease-out);
 }
 .r-nav__logo:hover,
@@ -198,6 +230,14 @@ const scrolled = computed(
   height: 22px;
   width: auto;
   display: block;
+}
+
+.r-nav__left {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  min-width: 0;
 }
 
 .r-nav__center {
