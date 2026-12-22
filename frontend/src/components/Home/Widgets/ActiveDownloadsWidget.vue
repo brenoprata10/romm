@@ -74,9 +74,8 @@ function closeDownload(download: NativeRomDownload): void {
         <template #action>
           <RButton
             variant="text"
-            size="small"
+            size="x-small"
             icon="mdi-close"
-            rounded="circle"
             :tooltip="downloadActionLabel(download)"
             :aria-label="downloadActionLabel(download)"
             @click="closeDownload(download)"

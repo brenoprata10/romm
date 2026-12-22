@@ -39,10 +39,12 @@ vi.mock("@/lib", () => ({
     props: {
       ariaLabel: { type: String, default: "" },
       disabled: { type: Boolean, default: false },
+      size: { type: String, default: "default" },
+      rounded: { type: String, default: "md" },
     },
     emits: ["click"],
     template:
-      '<button :aria-label="ariaLabel" :disabled="disabled" @click="$emit(\'click\')" />',
+      '<button :aria-label="ariaLabel" :disabled="disabled" :data-size="size" :data-rounded="rounded" @click="$emit(\'click\')" />',
   }),
   RProgressLinear: defineComponent({
     props: {
@@ -190,6 +192,8 @@ describe("ActiveDownloadsWidget", () => {
     expect(wrapper.get("button").attributes("aria-label")).toBe(
       "common.cancel common.download",
     );
+    expect(wrapper.get("button").attributes("data-size")).toBe("x-small");
+    expect(wrapper.get("button").attributes("data-rounded")).toBe("md");
   });
 
   it("keeps completed downloads green until dismissed", async () => {
