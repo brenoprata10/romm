@@ -42,17 +42,12 @@ export const UI_SETTINGS_KEYS = {
   // compact (3 metrics) and extended (full v1-style: saves/states/
   // screenshots/disk) view of the Library Snapshot widget.
   showHomeWidgets: { key: "settings.showHomeWidgets", default: true },
-  widgetRandomPick: { key: "settings.widgetRandomPick", default: true },
   widgetActiveDownloads: {
     key: "settings.widgetActiveDownloads",
     default: true,
   },
   widgetLibraryStats: {
     key: "settings.widgetLibraryStats",
-    default: true,
-  },
-  widgetAnniversaries: {
-    key: "settings.widgetAnniversaries",
     default: true,
   },
   widgetRecentAchievements: {
@@ -72,7 +67,7 @@ export const UI_SETTINGS_KEYS = {
   widgetOrder: {
     key: "settings.widgetOrder",
     default:
-      "randomPick,anniversaries,activeDownloads,recentAchievements,playingNow,libraryStats",
+      "activeDownloads,recentAchievements,playingNow,libraryStats",
   },
 
   // Gallery section

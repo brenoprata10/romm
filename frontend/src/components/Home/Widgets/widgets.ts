@@ -6,15 +6,11 @@
 // settings reorder list pick it up automatically.
 import type { Component } from "vue";
 import ActiveDownloadsWidget from "./ActiveDownloadsWidget.vue";
-import AnniversaryWidget from "./AnniversaryWidget.vue";
 import LibraryStatsWidget from "./LibraryStatsWidget.vue";
 import PlayingNowWidget from "./PlayingNowWidget.vue";
-import RandomPickWidget from "./RandomPickWidget.vue";
 import RecentAchievementsWidget from "./RecentAchievementsWidget.vue";
 
 export type WidgetId =
-  | "randomPick"
-  | "anniversaries"
   | "recentAchievements"
   | "playingNow"
   | "libraryStats"
@@ -26,8 +22,6 @@ export interface WidgetDef {
   component: Component;
   /** Key in `useUISettings` that controls visibility. */
   enabledKey:
-    | "widgetRandomPick"
-    | "widgetAnniversaries"
     | "widgetRecentAchievements"
     | "widgetPlayingNow"
     | "widgetLibraryStats"
@@ -39,20 +33,6 @@ export interface WidgetDef {
 }
 
 export const WIDGETS: readonly WidgetDef[] = [
-  {
-    id: "randomPick",
-    component: RandomPickWidget,
-    enabledKey: "widgetRandomPick",
-    labelKey: "settings.widget-random-pick",
-    icon: "mdi-dice-5-outline",
-  },
-  {
-    id: "anniversaries",
-    component: AnniversaryWidget,
-    enabledKey: "widgetAnniversaries",
-    labelKey: "settings.widget-anniversaries",
-    icon: "mdi-calendar-star",
-  },
   {
     id: "recentAchievements",
     component: RecentAchievementsWidget,

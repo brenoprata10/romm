@@ -61,10 +61,8 @@ const {
   virtualCollectionType,
   // Home widgets (v2 only)
   showHomeWidgets,
-  widgetRandomPick,
   widgetActiveDownloads,
   widgetLibraryStats,
-  widgetAnniversaries,
   widgetRecentAchievements,
   widgetPlayingNow,
   libraryStatsMode,
@@ -301,21 +299,9 @@ function onVirtualCollectionTypeChange(value: unknown) {
             :description="t('settings.show-home-widgets-desc')"
           />
           <SettingsToggleRow
-            v-model="widgetRandomPick"
-            :title="t('settings.widget-random-pick')"
-            :description="t('settings.widget-random-pick-desc')"
-            :disabled="!showHomeWidgets"
-          />
-          <SettingsToggleRow
             v-model="widgetActiveDownloads"
             :title="t('settings.widget-active-downloads')"
             :description="t('settings.widget-active-downloads-desc')"
-            :disabled="!showHomeWidgets"
-          />
-          <SettingsToggleRow
-            v-model="widgetAnniversaries"
-            :title="t('settings.widget-anniversaries')"
-            :description="t('settings.widget-anniversaries-desc')"
             :disabled="!showHomeWidgets"
           />
           <SettingsToggleRow
