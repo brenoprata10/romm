@@ -268,6 +268,7 @@ beforeEach(() => {
   retroarchSupported.value = true;
   retroarchSetupFailure.value = null;
   retroarchSaveConflict.value = false;
+  useGameActions(() => null).retroarchLaunchPending.value = false;
   getRetroarchSetupFailure
     .mockReset()
     .mockImplementation(() => retroarchSetupFailure.value);
@@ -954,6 +955,26 @@ describe("useGameActions native ROM actions", () => {
     expect(playDownloadedRom).toHaveBeenCalledWith(rom, 7, true);
     expect(refetchRom).toHaveBeenCalledWith(rom.id);
     expect(refreshContinuePlayingRoms).toHaveBeenCalledOnce();
+  });
+
+  it("prevents concurrent RetroArch launches and exposes the pending state", async () => {
+    let finishLaunch!: () => void;
+    playDownloadedRom.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishLaunch = resolve;
+      }),
+    );
+    const actions = useGameActions(() => romWithStatus());
+    const otherActions = useGameActions(() => romWithStatus());
+
+    const firstLaunch = actions.playDownloadedLocally();
+    expect(actions.retroarchLaunchPending.value).toBe(true);
+    await otherActions.playDownloadedLocally();
+    expect(playDownloadedRom).toHaveBeenCalledOnce();
+
+    finishLaunch();
+    await firstLaunch;
+    expect(actions.retroarchLaunchPending.value).toBe(false);
   });
 
   it("reports when the selected RetroArch core is missing", async () => {

@@ -59,6 +59,7 @@ const FORMAT_POLL_SECONDS = 30;
 const FORMAT_POLL_LIMIT = 120;
 // Shared across menus so a second click doesn't start another poll and download.
 const pendingFormatDownloads = new Set<string>();
+const retroarchLaunchPending = ref(false);
 
 // Validate flashpoint game IDs are UUIDs
 const FLASHPOINT_ID_RE =
@@ -424,8 +425,14 @@ export function useGameActions(
 
   async function playDownloadedLocally() {
     const rom = getRom();
-    if (!rom || !canPlayWithRetroArch(rom.platform_slug)) return;
-    if (!(await confirmLaunch())) return;
+    if (
+      !rom ||
+      !canPlayWithRetroArch(rom.platform_slug) ||
+      retroarchLaunchPending.value
+    ) {
+      return;
+    }
+    retroarchLaunchPending.value = true;
 
     const refreshLocalPlay = async () => {
       await Promise.all([
@@ -440,6 +447,7 @@ export function useGameActions(
     };
 
     try {
+      if (!(await confirmLaunch())) return;
       await playDownloadedRom(
         rom,
         auth.user?.id ?? null,
@@ -485,6 +493,8 @@ export function useGameActions(
         }),
         { icon: "mdi-alert-circle-outline", timeout: 4500 },
       );
+    } finally {
+      retroarchLaunchPending.value = false;
     }
   }
 
@@ -820,6 +830,7 @@ export function useGameActions(
     canOpenInSteam,
     canDownload,
     canInstallLocally,
+    retroarchLaunchPending,
     canDeleteLocalDownload,
     localDownloadDeletePending,
     downloadFormats,

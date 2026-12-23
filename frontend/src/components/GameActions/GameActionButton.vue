@@ -221,6 +221,7 @@ type Preset = {
   /** Renders an <img> in place of the mdi glyph (e.g. the Flashpoint logo). */
   image?: string;
   forceLabel?: boolean;
+  disabled?: boolean;
 };
 
 function sizeIsSmall(value: Props["size"]): boolean {
@@ -268,6 +269,7 @@ const preset = computed<Preset>(() => {
         onClick: () => void actions.playDownloadedLocally(),
         active: false,
         forceLabel: true,
+        disabled: actions.retroarchLaunchPending.value,
       };
     }
     if (isLocalRomDownloaded.value) {
@@ -447,6 +449,11 @@ function clearAllStatus() {
 // cover morph.
 function onClick(e: MouseEvent) {
   if (props.action === "more" || props.action === "status") return;
+  if (preset.value.disabled) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
   if (linkHref.value && (e.button !== 0 || opensInNewContext(e))) return;
   e.preventDefault();
   e.stopPropagation();
@@ -638,6 +645,7 @@ function onClick(e: MouseEvent) {
     :is="linkHref ? 'a' : 'button'"
     v-else
     :type="linkHref ? undefined : 'button'"
+    :disabled="linkHref ? undefined : preset.disabled"
     :href="linkHref ?? undefined"
     class="r-game-btn"
     :class="[
@@ -706,6 +714,10 @@ function onClick(e: MouseEvent) {
   background: var(--r-color-overlay-scrim-strong);
   border-color: var(--r-color-overlay-border-strong);
   color: var(--r-color-overlay-fg);
+}
+.r-game-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .r-game-btn:active {
   transform: scale(0.94);

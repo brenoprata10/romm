@@ -6,6 +6,7 @@ import GameActionButton from "./GameActionButton.vue";
 
 const play = vi.fn();
 const playDownloadedLocally = vi.fn();
+const retroarchLaunchPending = { value: false };
 const openInSteam = vi.fn();
 const openInFlashpoint = vi.fn();
 const openDownloadDirectory = vi.fn();
@@ -56,6 +57,7 @@ vi.mock("@/composables/useGameActions", () => ({
         return desktop.value && retroarchSupported.value;
       },
     },
+    retroarchLaunchPending,
     openInSteam,
     openInFlashpoint,
     needsLaunchConfirm,
@@ -108,6 +110,7 @@ beforeEach(() => {
   nativeDownloadState.checkLocalFile.mockReset();
   nativeDownloadState.cancelDownload.mockReset().mockResolvedValue();
   playDownloadedLocally.mockReset();
+  retroarchLaunchPending.value = false;
 });
 
 describe("GameActionButton: launch links", () => {
@@ -261,6 +264,19 @@ describe("GameActionButton: launch links", () => {
     expect(button.text()).toBe("play.play-native");
     click(button.element);
     expect(playDownloadedLocally).toHaveBeenCalledOnce();
+  });
+
+  it("disables local RetroArch play while another game is launching", () => {
+    desktop.value = true;
+    nativeDownloadState.localFiles["/Game"] = true;
+    retroarchLaunchPending.value = true;
+    const wrapper = mountBtn({ action: "download" });
+
+    expect(
+      (wrapper.get("button.r-game-btn").element as HTMLButtonElement).disabled,
+    ).toBe(true);
+    click(wrapper.get("button.r-game-btn").element);
+    expect(playDownloadedLocally).not.toHaveBeenCalled();
   });
 
   it("shows the local action instead of progress for a completed download", () => {
