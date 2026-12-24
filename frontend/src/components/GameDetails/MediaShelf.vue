@@ -4,7 +4,6 @@
 import { computed, reactive, ref, type VNode } from "vue";
 import { useI18n } from "vue-i18n";
 import MediaPinButton from "@/components/GameDetails/MediaPinButton.vue";
-import YoutubeEmbed from "@/components/GameDetails/YoutubeEmbed.vue";
 import { RCarousel, RIcon } from "@/lib";
 import { claimMedia, releaseMedia } from "@/utils/releaseMedia";
 
@@ -33,6 +32,9 @@ const emit = defineEmits<{ "toggle-pin": [key: string] }>();
 
 const { t } = useI18n();
 
+const visibleItems = computed(() =>
+  props.items.filter((item) => !item.youtubeId),
+);
 const images = computed(() =>
   props.items.filter((item) => !item.isVideo && !item.youtubeId),
 );
@@ -83,23 +85,17 @@ function onClipPlay(event: Event, key: string) {
     :class="{ 'r-media-shelf--compact': compact }"
   >
     <figure
-      v-for="(item, i) in items"
+      v-for="(item, i) in visibleItems"
       :key="item.key"
       class="r-media-shelf__cell r-asset-fade"
       :style="{ '--asset-fade-i': i }"
     >
       <div class="r-media-shelf__frame">
         <div class="r-media-shelf__stage">
-          <YoutubeEmbed
-            v-if="item.youtubeId"
-            :video-id="item.youtubeId"
-            :title="item.label"
-            :suspended="suspended"
-          />
           <!-- Scraped preview clips ship no caption track. -->
           <!-- eslint-disable-next-line vuejs-accessibility/media-has-caption -->
           <video
-            v-else-if="item.isVideo"
+            v-if="item.isVideo"
             :key="`${item.key}:${resets.get(item.key) ?? 0}`"
             class="r-media-shelf__media r-media-shelf__media--video"
             :src="item.url"
