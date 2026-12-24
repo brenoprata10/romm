@@ -32,6 +32,13 @@ export interface NativeRomDownload {
 const LOCAL_FILE_CACHE_MS = 30_000;
 export const INSTALLED_ROMS_LIMIT = 15;
 const INSTALLED_ROM_SCAN_INTERVAL_MS = 10 * 60 * 1000;
+const MAX_CONCURRENT_DOWNLOADS = 3;
+
+interface QueuedDownload {
+  id: string;
+  start: () => void;
+  cancel: () => void;
+}
 
 export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const localFiles = ref<Record<string, boolean>>({});
@@ -39,6 +46,8 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const downloads = ref<Record<string, NativeRomDownload>>({});
   const checks = new Map<string, Promise<boolean>>();
   const activeDownloads = new Map<string, Promise<void>>();
+  const activeDownloadIds = new Set<string>();
+  const downloadQueue: QueuedDownload[] = [];
   const pendingCancellations = new Set<string>();
   const downloadOrder = new Map<string, number>();
   const installedRomFiles = ref<InstalledRomEntry[]>([]);
@@ -77,7 +86,10 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
 
   function updateNativeDownloadProgress(): void {
     const oldestDownload = Object.values(downloads.value)
-      .filter((download) => download.event !== "finished")
+      .filter(
+        (download) =>
+          download.event !== "finished" && activeDownloadIds.has(download.id),
+      )
       .sort(
         (left, right) =>
           (downloadOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
@@ -250,6 +262,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       localFileCheckedAt.value[key] = Date.now();
       void refreshInstalledRoms();
       updateNativeDownloadProgress();
+      releaseDownloadSlot(event.id);
       return;
     }
 
@@ -259,6 +272,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     localFileCheckedAt.value[key] = Date.now();
     void refreshInstalledRoms();
     updateNativeDownloadProgress();
+    releaseDownloadSlot(event.id);
   }
 
   function downloadRom(rom: SimpleRom): Promise<void> {
@@ -271,6 +285,14 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     const active = activeDownloads.get(fileKey(rom));
     if (active) return active;
     return startDownload(rom);
+  }
+
+  async function downloadRoms(roms: SimpleRom[]): Promise<void> {
+    const results = await Promise.allSettled(roms.map(downloadRom));
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length > 0) {
+      throw new Error(`${failed.length} ROM download(s) failed.`);
+    }
   }
 
   async function deleteLocalRom(rom: SimpleRom): Promise<void> {
@@ -295,6 +317,11 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     );
     if (!download || download.event === "finished") return Promise.resolve();
     if (download.event === "waiting") {
+      const queueIndex = downloadQueue.findIndex((queued) => queued.id === id);
+      if (queueIndex !== -1) {
+        downloadQueue.splice(queueIndex, 1)[0]?.cancel();
+        return Promise.resolve();
+      }
       pendingCancellations.add(id);
       return Promise.resolve();
     }
@@ -402,24 +429,52 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       localFileCheckedAt.value[key] = Date.now();
       void refreshInstalledRoms();
       updateNativeDownloadProgress();
+      releaseDownloadSlot(downloadId);
       rejectOnce(new Error("The native download failed."));
     };
 
-    void startNativeRomDownload(downloadId, rom.id, onEvent).catch(
-      (error: unknown) => {
-        if (settled) return;
-        delete downloads.value[key];
-        downloadOrder.delete(downloadId);
-        pendingCancellations.delete(downloadId);
-        localFiles.value[key] = false;
-        localFileCheckedAt.value[key] = Date.now();
-        void refreshInstalledRoms();
-        updateNativeDownloadProgress();
-        rejectOnce(error instanceof Error ? error : new Error(String(error)));
-      },
-    );
+    const start = () => {
+      activeDownloadIds.add(downloadId);
+      void startNativeRomDownload(downloadId, rom.id, onEvent).catch(
+        (error: unknown) => {
+          if (settled) return;
+          delete downloads.value[key];
+          downloadOrder.delete(downloadId);
+          pendingCancellations.delete(downloadId);
+          localFiles.value[key] = false;
+          localFileCheckedAt.value[key] = Date.now();
+          void refreshInstalledRoms();
+          updateNativeDownloadProgress();
+          releaseDownloadSlot(downloadId);
+          rejectOnce(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        },
+      );
+    };
+    const cancel = () => {
+      finishDownload(key, { event: "cancelled", id: downloadId });
+      resolveOnce();
+    };
+    downloadQueue.push({ id: downloadId, start, cancel });
+    pumpDownloadQueue();
 
     return trackedTask;
+  }
+
+  function pumpDownloadQueue(): void {
+    while (
+      activeDownloadIds.size < MAX_CONCURRENT_DOWNLOADS &&
+      downloadQueue.length > 0
+    ) {
+      const queued = downloadQueue.shift();
+      if (queued) queued.start();
+    }
+  }
+
+  function releaseDownloadSlot(id: string): void {
+    activeDownloadIds.delete(id);
+    pumpDownloadQueue();
   }
 
   return {
@@ -433,6 +488,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     startInstalledRomPolling,
     stopInstalledRomPolling,
     downloadRom,
+    downloadRoms,
     deleteLocalRom,
     cancelDownload,
     dismissDownload,

@@ -36,10 +36,15 @@ import { useSnackbar } from "@/composables/useSnackbar";
 import { useStreamingStore } from "@/islands/streaming/store";
 import type { RTabNavItem } from "@/lib";
 import { ROUTES } from "@/plugins/router";
+import { isRommateDesktop } from "@/services/desktopServer";
 import platformApi from "@/services/api/platform";
 import romApi from "@/services/api/rom";
-import storeGalleryRoms from "@/stores/galleryRoms";
+import storeGalleryRoms, {
+  SELECT_ALL_PAGE_SIZE,
+} from "@/stores/galleryRoms";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import storePlatforms, { type Platform } from "@/stores/platforms";
+import type { SimpleRom } from "@/stores/roms";
 import type { Events } from "@/types/emitter";
 import type { StatRow } from "@/types/stats";
 import { formatBytes } from "@/utils";
@@ -49,6 +54,7 @@ const route = useRoute();
 const router = useRouter();
 const platformsStore = storePlatforms();
 const galleryRoms = storeGalleryRoms();
+const nativeDownloads = useNativeDownloadsStore();
 const snackbar = useSnackbar();
 const confirm = useConfirm();
 const streamingStore = useStreamingStore();
@@ -64,6 +70,7 @@ usePageTitle(() =>
 const deleting = ref(false);
 const scanOpen = ref(false);
 const randomLoading = ref(false);
+const downloadingPlatform = ref(false);
 
 // Permissions: `useCan` is reactive against the grants store, so the
 // ribbon buttons hide automatically when the user's role changes.
@@ -384,14 +391,48 @@ async function onRandomGame() {
 }
 
 // Download all
-function onDownload() {
+async function onDownload() {
   const p = currentPlatform.value;
-  if (!p || !p.rom_count) return;
-  void romApi.bulkDownloadRoms({
-    platformId: p.id,
-    filename: `${p.display_name}.zip`,
-  });
-  snackbar.info(t("gallery.selection-download-many", { n: p.rom_count }));
+  if (!p || !p.rom_count || downloadingPlatform.value) return;
+
+  if (!isRommateDesktop()) {
+    void romApi.bulkDownloadRoms({
+      platformId: p.id,
+      filename: `${p.display_name}.zip`,
+    });
+    snackbar.info(t("gallery.selection-download-many", { n: p.rom_count }));
+    return;
+  }
+
+  downloadingPlatform.value = true;
+  try {
+    const roms: SimpleRom[] = [];
+    let offset = 0;
+    let hasMorePages = true;
+    while (hasMorePages) {
+      const { data } = await romApi.getRoms({
+        platformIds: [p.id],
+        limit: SELECT_ALL_PAGE_SIZE,
+        offset,
+        withTotal: false,
+        withCharIndex: false,
+        withRomIdIndex: false,
+      });
+      roms.push(...data.items);
+      hasMorePages = data.items.length === data.limit;
+      offset += data.limit;
+    }
+    if (roms.length === 0) return;
+
+    void nativeDownloads.downloadRoms(roms).catch(() => {
+      snackbar.error(t("common.unknown-error"));
+    });
+    snackbar.info(t("gallery.selection-download-many", { n: roms.length }));
+  } catch {
+    snackbar.error(t("common.unknown-error"));
+  } finally {
+    downloadingPlatform.value = false;
+  }
 }
 
 async function onDelete() {

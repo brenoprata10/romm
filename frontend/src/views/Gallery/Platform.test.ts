@@ -12,7 +12,10 @@ import PlatformView from "./Platform.vue";
 const {
   getRandomRom,
   getRoms,
+  bulkDownloadRoms,
   getPlatform,
+  downloadRoms,
+  isDesktop,
   push,
   routeGuards,
   snackbarError,
@@ -20,7 +23,10 @@ const {
 } = vi.hoisted(() => ({
   getRandomRom: vi.fn(),
   getRoms: vi.fn(),
+  bulkDownloadRoms: vi.fn(),
   getPlatform: vi.fn(),
+  downloadRoms: vi.fn(),
+  isDesktop: { value: true },
   push: vi.fn(),
   routeGuards: [] as ((
     to: {
@@ -65,11 +71,20 @@ vi.mock("@/plugins/router", () => ({
 }));
 
 vi.mock("@/services/api/rom", () => ({
-  default: { getRandomRom, getRoms, bulkDownloadRoms: vi.fn() },
+  default: { getRandomRom, getRoms, bulkDownloadRoms },
 }));
 
 vi.mock("@/services/api/platform", () => ({
   default: { getPlatform, deletePlatform: vi.fn() },
+}));
+
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  isRommateDesktop: () => isDesktop.value,
+}));
+
+vi.mock("@/stores/nativeDownloads", () => ({
+  useNativeDownloadsStore: () => ({ downloadRoms }),
 }));
 
 vi.mock("@/lib", () => ({
@@ -87,8 +102,11 @@ vi.mock("@/components/Gallery/GalleryShell.vue", () => ({
 
 vi.mock("@/components/Gallery/PlatformHead.vue", () => ({
   default: defineComponent({
-    emits: ["random"],
-    template: `<header><button class="random" @click="$emit('random')" /></header>`,
+    emits: ["random", "download"],
+    template: `<header>
+      <button class="random" @click="$emit('random')" />
+      <button class="download" @click="$emit('download')" />
+    </header>`,
   }),
 }));
 
@@ -207,6 +225,9 @@ describe("Platform view random rom", () => {
     routeState.path = "/platform/1";
     routeState.params = { platform: "1" };
     routeGuards.length = 0;
+    isDesktop.value = true;
+    downloadRoms.mockReset().mockResolvedValue(undefined);
+    bulkDownloadRoms.mockReset();
     getPlatform.mockImplementation((id: number) =>
       Promise.resolve({ data: platform(id) }),
     );
@@ -355,6 +376,61 @@ describe("Platform view random rom", () => {
     resolvePick({ data: rom(42) });
     await flushPromises();
     expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues each platform ROM as a native download in Rommate", async () => {
+    const firstPage = Array.from({ length: 1000 }, (_, index) =>
+      rom(index + 3),
+    );
+    const games = [...firstPage, rom(1003)];
+    getRoms
+      .mockResolvedValueOnce({
+        data: { items: firstPage, limit: 1000, total: null },
+      })
+      .mockResolvedValueOnce({
+        data: { items: [rom(1003)], limit: 1000, total: null },
+      });
+
+    const wrapper = await mountView();
+    await wrapper.get("button.download").trigger("click");
+    await flushPromises();
+
+    expect(getRoms).toHaveBeenCalledWith({
+      platformIds: [1],
+      limit: 1000,
+      offset: 0,
+      withTotal: false,
+      withCharIndex: false,
+      withRomIdIndex: false,
+    });
+    expect(getRoms).toHaveBeenNthCalledWith(2, {
+      platformIds: [1],
+      limit: 1000,
+      offset: 1000,
+      withTotal: false,
+      withCharIndex: false,
+      withRomIdIndex: false,
+    });
+    expect(downloadRoms).toHaveBeenCalledWith(games);
+    expect(bulkDownloadRoms).not.toHaveBeenCalled();
+    expect(snackbarInfo).toHaveBeenCalledWith(
+      'gallery.selection-download-many:{"n":1001}',
+    );
+  });
+
+  it("keeps the ZIP download behavior in the web frontend", async () => {
+    isDesktop.value = false;
+    const wrapper = await mountView();
+
+    await wrapper.get("button.download").trigger("click");
+    await flushPromises();
+
+    expect(bulkDownloadRoms).toHaveBeenCalledWith({
+      platformId: 1,
+      filename: "Super Nintendo.zip",
+    });
+    expect(getRoms).not.toHaveBeenCalled();
+    expect(downloadRoms).not.toHaveBeenCalled();
   });
 });
 

@@ -145,9 +145,9 @@ describe("native ROM downloads", () => {
             completeFirstScan = resolve;
           }),
       )
-      .mockImplementationOnce(async () => {
+      .mockImplementationOnce(() => {
         completeFirstScan(null);
-        return [];
+        return Promise.resolve([]);
       });
 
     const store = useNativeDownloadsStore();
@@ -338,6 +338,49 @@ describe("native ROM downloads", () => {
     emitters[1]?.({ event: "cancelled", id: secondId! });
     await expect(secondPending).resolves.toBeUndefined();
     expect(setDesktopDownloadProgress).toHaveBeenLastCalledWith(null);
+  });
+
+  it("limits native downloads to three and starts queued ROMs as slots free up", async () => {
+    const emitters: Array<(event: NativeDownloadEvent) => void> = [];
+    startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
+      emitters.push(onEvent);
+      return Promise.resolve();
+    });
+
+    const games = [
+      rom(),
+      rom({ id: 8, fs_name: "second.sfc" }),
+      rom({ id: 9, fs_name: "third.sfc" }),
+      rom({ id: 10, fs_name: "fourth.sfc" }),
+    ];
+    const store = useNativeDownloadsStore();
+    const pending = games.map((game) => store.downloadRom(game));
+
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledTimes(3),
+    );
+    const ids = games.map(
+      (game) => store.downloads[`snes/${game.fs_name}`]?.id,
+    );
+    expect(ids.every(Boolean)).toBe(true);
+    expect(store.downloads["snes/fourth.sfc"]?.event).toBe("waiting");
+    expect(emitters).toHaveLength(3);
+
+    emitters[0]?.({ event: "finished", id: ids[0]! });
+    await expect(pending[0]).resolves.toBeUndefined();
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledTimes(4),
+    );
+    expect(emitters).toHaveLength(4);
+
+    for (const index of [1, 2, 3]) {
+      emitters[index]?.({ event: "cancelled", id: ids[index]! });
+    }
+    await expect(Promise.all(pending.slice(1))).resolves.toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("clears failed downloads and rejects with the native error", async () => {
