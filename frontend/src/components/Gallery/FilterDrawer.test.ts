@@ -5,6 +5,10 @@ import { NO_STATUS_FILTER } from "@/utils/romStatus";
 import FilterDrawer from "./FilterDrawer.vue";
 
 vi.mock("vue-i18n");
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  isRommateDesktop: () => true,
+}));
 
 type SelectItem = { title: string; value: string };
 
@@ -31,7 +35,39 @@ function statusSelect() {
   return select;
 }
 
-describe("FilterDrawer status filter", () => {
+describe("FilterDrawer", () => {
+  it("shows Installed game as the first Properties filter on desktop", () => {
+    storeGalleryFilter().reset();
+    const wrapper = mount(FilterDrawer, {
+      props: { modelValue: true },
+      global: {
+        stubs: {
+          PlatformSelect: true,
+          RDrawer: { template: "<div><slot /><slot name='footer' /></div>" },
+          RIcon: true,
+          RSegmentedControl: {
+            props: ["items"],
+            template:
+              "<div>{{ items.map((item) => item.title).join(' ') }}</div>",
+          },
+          RSelect: true,
+          RTextField: true,
+        },
+      },
+    });
+
+    expect(wrapper.find(".r-fd__bool-row").text()).toContain(
+      "platform.installed-game",
+    );
+    expect(wrapper.find(".r-fd__bool-row").text()).toContain("common.all");
+    expect(wrapper.find(".r-fd__bool-row").text()).toContain(
+      "platform.show-installed-only",
+    );
+    expect(wrapper.find(".r-fd__bool-row").text()).toContain(
+      "platform.show-not-installed-only",
+    );
+  });
+
   it("offers a no-status option for ROMs without a status", () => {
     const items = statusSelect().props("items") as SelectItem[];
 

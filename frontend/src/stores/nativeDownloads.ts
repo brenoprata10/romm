@@ -43,14 +43,25 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const downloadOrder = new Map<string, number>();
   const installedRomFiles = ref<InstalledRomEntry[]>([]);
   const scanningInstalledRoms = ref(false);
+  const downloadingRomIds = computed(
+    () =>
+      new Set(
+        Object.values(downloads.value)
+          .filter((download) => download.event !== "finished")
+          .map((download) => download.rom.id),
+      ),
+  );
+  const installedRomIds = computed(
+    () =>
+      new Set(
+        installedRomFiles.value
+          .map(({ rom }) => rom.id)
+          .filter((id) => !downloadingRomIds.value.has(id)),
+      ),
+  );
   const installedRoms = computed(() => {
-    const downloadingRomIds = new Set(
-      Object.values(downloads.value)
-        .filter((download) => download.event !== "finished")
-        .map((download) => download.rom.id),
-    );
     return installedRomFiles.value
-      .filter(({ rom }) => !downloadingRomIds.has(rom.id))
+      .filter(({ rom }) => !downloadingRomIds.value.has(rom.id))
       .sort(
         (left, right) =>
           (right.installedAtMs ?? 0) - (left.installedAtMs ?? 0),
@@ -414,6 +425,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   return {
     localFiles,
     downloads,
+    installedRomIds,
     installedRoms,
     scanningInstalledRoms,
     checkLocalFile,

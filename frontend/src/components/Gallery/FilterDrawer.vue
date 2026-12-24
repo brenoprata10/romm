@@ -3,10 +3,10 @@
 // for `src/components/Gallery/AppBar/common/FilterDrawer/Base.vue`.
 //
 // Surface area (matches v1 1:1 so URLs stay compatible):
-//   • Tri-state boolean filters: matched / favourites / duplicates /
-//     playables / missing / physical / verified / RA, plus owned on Steam
-//     for a linked account. Each maps null → "all",
-//     true → positive, false → negative.
+//   • Tri-state boolean filters: installed (desktop), matched / favourites /
+//     duplicates / playables / missing / physical / verified / RA, plus owned
+//     on Steam for a linked account. Each maps null → "all", true → positive,
+//     false → negative.
 //   • Optional platform multi-select with an ANY/NONE toggle, the first
 //     attribute row (only on Search / Collection views where you can mix
 //     platforms).
@@ -38,6 +38,7 @@ import {
   RTag,
   RTextField,
 } from "@/lib";
+import { isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeGalleryFilter, {
   type FilterLogicOperator,
@@ -83,6 +84,7 @@ const {
   filterOwnedOnSteam,
   filterVerified,
   filterRA,
+  filterInstalledGame,
   filterSaves,
   filterStates,
   filterSoundtrack,
@@ -133,6 +135,7 @@ const {
   selectedLengthMaxHours,
 } = storeToRefs(filter);
 const { allPlatforms } = storeToRefs(platformsStore);
+const showInstalledGameFilter = isRommateDesktop();
 
 // Provider options are a fixed registry (not data-derived like the other
 // lists). Items are the provider slugs; `providerTitle` maps each to its
@@ -173,6 +176,19 @@ interface BoolFilterConfig {
 }
 
 const baseBoolFilters: BoolFilterConfig[] = [
+  ...(showInstalledGameFilter
+    ? [
+        {
+          label: t("platform.installed-game"),
+          icon: "mdi-download-circle-outline",
+          yesIcon: "mdi-check-circle-outline",
+          noIcon: "mdi-close-circle-outline",
+          yesAria: t("platform.show-installed-only"),
+          noAria: t("platform.show-not-installed-only"),
+          value: filterInstalledGame,
+        },
+      ]
+    : []),
   {
     label: t("platform.show-matched"),
     icon: "mdi-link-variant",
@@ -548,6 +564,7 @@ function close() {
 
 function resetAll() {
   for (const f of boolFilters.value) f.value.value = null;
+  filterInstalledGame.value = null;
   filter.setSelectedFilterPlatforms([]);
   filter.setPlatformsLogic("any");
   for (const s of multiSections.value) {

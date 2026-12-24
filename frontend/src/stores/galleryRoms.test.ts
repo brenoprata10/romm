@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import storeGalleryFilter from "@/stores/galleryFilter";
 // Import after the mock so the store binds to the mocked rom API.
 import storeGalleryRoms, {
+  filterRomIdsByInstalledStatus,
   orderSupportsLetters,
   SELECT_ALL_PAGE_SIZE,
   type GalleryOrderKey,
@@ -13,13 +14,18 @@ import storePlatforms from "@/stores/platforms";
 import { platformFixture } from "@/utils/platform.fixtures";
 import { romFixture } from "@/utils/rom.fixtures";
 
-const { getRoms, getFilterValues } = vi.hoisted(() => ({
+const { getRoms, getFilterValues, installedRomIds } = vi.hoisted(() => ({
   getRoms: vi.fn(),
   getFilterValues: vi.fn(),
+  installedRomIds: new Set<number>(),
 }));
 
 vi.mock("@/services/api/rom", () => ({
   default: { getRoms, getFilterValues },
+}));
+
+vi.mock("@/stores/nativeDownloads", () => ({
+  useNativeDownloadsStore: () => ({ installedRomIds }),
 }));
 
 interface Deferred {
@@ -43,6 +49,7 @@ describe("galleryRoms windowed fetch", () => {
   beforeEach(() => {
     getRoms.mockReset();
     getFilterValues.mockReset();
+    installedRomIds.clear();
     // Resolve the batched-apply frame yield synchronously so a window's
     // `finally` (which drains the queue) runs without waiting a real frame.
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
@@ -60,6 +67,53 @@ describe("galleryRoms windowed fetch", () => {
     store.syncVisibleWindows([0]);
 
     expect(getRoms.mock.calls[0]![0].orderBy).toBe("");
+  });
+
+  it("filters the ordered ROM ID index by installed status", () => {
+    installedRomIds.add(2);
+
+    expect(
+      filterRomIdsByInstalledStatus([1, 2, 3], installedRomIds, true),
+    ).toEqual([2]);
+    expect(
+      filterRomIdsByInstalledStatus([1, 2, 3], installedRomIds, false),
+    ).toEqual([1, 3]);
+  });
+
+  it("loads gallery windows from the installed-filtered ROM ID index", async () => {
+    const galleryFilter = storeGalleryFilter();
+    galleryFilter.filterInstalledGame = true;
+    installedRomIds.add(2);
+    getRoms
+      .mockResolvedValueOnce({
+        data: {
+          total: 3,
+          items: [],
+          char_index: {},
+          rom_id_index: [1, 2, 3],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          total: null,
+          items: [romFixture({ id: 2 })],
+          char_index: {},
+          rom_id_index: [],
+        },
+      });
+    const store = storeGalleryRoms();
+
+    await store.refreshResults();
+
+    expect(getRoms.mock.calls[0]![0]).toMatchObject({
+      limit: 1,
+      withCharIndex: false,
+      withRomIdIndex: true,
+    });
+    expect(store.total).toBe(1);
+    expect(store.romIdIndex).toEqual([2]);
+    expect(getRoms.mock.calls[1]![0].romIds).toEqual([2]);
+    expect(store.getRomAt(0)?.id).toBe(2);
   });
 
   it("collapses many visible positions into one request per 72-item window", async () => {

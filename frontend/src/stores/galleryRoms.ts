@@ -31,6 +31,7 @@ import {
 import storeGalleryFilter, {
   type PlatformFilterLogic,
 } from "@/stores/galleryFilter";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import storePlatforms, { type Platform } from "@/stores/platforms";
 import type { ExtractPiniaStoreType } from "@/types";
 import { playtimeHoursToSeconds } from "@/utils/time";
@@ -219,6 +220,14 @@ export function placeById(
     const position = positionOf.get(rom.id);
     return position === undefined ? [] : [[position, rom]];
   });
+}
+
+export function filterRomIdsByInstalledStatus(
+  romIds: number[],
+  installedRomIds: Set<number>,
+  installed: boolean,
+): number[] {
+  return romIds.filter((id) => installedRomIds.has(id) === installed);
 }
 
 /** Which whole-library sidecars a bootstrap asks the backend to compute.
@@ -483,6 +492,7 @@ export default defineStore("v2GalleryRoms", {
 
       const galleryFilter = storeGalleryFilter();
       const params = this._buildRequestParams(galleryFilter, 0);
+      const installedFilter = galleryFilter.filterInstalledGame;
       const controller = new AbortController();
       inFlightControllers.set(ctrlKey, controller);
       // A newer refresh or any context switch replaces or drops this entry.
@@ -491,11 +501,15 @@ export default defineStore("v2GalleryRoms", {
       try {
         const response = await romApi.getRoms({
           ...params,
+          ...(installedFilter !== null
+            ? { limit: 1, withCharIndex: false, withRomIdIndex: true }
+            : {}),
           signal: controller.signal,
         });
         if (!isCurrent()) return false;
         const data = response.data;
         let applied = false;
+        let appliedEpoch: number | null = null;
         await commit(() => {
           if (!isCurrent()) return false;
           // Window and select-all fetches for the old result end with it. The
@@ -506,18 +520,32 @@ export default defineStore("v2GalleryRoms", {
           this.initialFetching = false;
           this.selectingAll = false;
           const next = new Map<number, SimpleRom>();
-          data.items.forEach((rom, i) => next.set(i, rom));
+          if (installedFilter === null) {
+            data.items.forEach((rom, i) => next.set(i, rom));
+          }
           this.charIndex = {};
           this.romIdIndex = [];
           this._applyMetadata(data);
+          this._applyInstalledGameFilter(installedFilter);
           this.byPosition = next;
-          this.loadedWindows = new Set([0]);
+          this.loadedWindows =
+            installedFilter === null ? new Set([0]) : new Set();
           this.resultParams = { ...params };
           this.resultEpoch++;
+          appliedEpoch = this.resultEpoch;
           this.refreshing = false;
           applied = true;
           return true;
         });
+        if (
+          applied &&
+          installedFilter !== null &&
+          this.total > 0 &&
+          appliedEpoch === this.resultEpoch &&
+          !this.refreshing
+        ) {
+          await this.fetchWindowAt(0);
+        }
         return applied;
       } catch (err) {
         if (axios.isCancel(err)) return false;
@@ -643,6 +671,22 @@ export default defineStore("v2GalleryRoms", {
       this.metadataLoaded = true;
     },
 
+    _applyInstalledGameFilter(
+      installedFilter: boolean | null = storeGalleryFilter().filterInstalledGame,
+    ) {
+      if (installedFilter === null) return;
+
+      const installedRomIds = useNativeDownloadsStore().installedRomIds;
+      this.romIdIndex = filterRomIdsByInstalledStatus(
+        this.romIdIndex,
+        installedRomIds,
+        installedFilter,
+      );
+      this.total = this.romIdIndex.length;
+      this.charIndex = {};
+      this.relevanceLed = false;
+    },
+
     /** Put the filter drawer's option lists into the filter store; a missing
      * list empties it. */
     _applyFilterValues(values: Partial<RomFiltersDict>) {
@@ -689,6 +733,11 @@ export default defineStore("v2GalleryRoms", {
       this.initialFetching = true;
 
       const params = this._resultRequest(0);
+      const installedFilter = storeGalleryFilter().filterInstalledGame;
+      const installedFilterActive = installedFilter !== null;
+      const requestSidecars = installedFilterActive
+        ? { ...sidecars, withCharIndex: false, withRomIdIndex: true }
+        : sidecars;
       const ctrlKey = "bootstrap";
       const controller = new AbortController();
       inFlightControllers.set(ctrlKey, controller);
@@ -696,7 +745,7 @@ export default defineStore("v2GalleryRoms", {
       try {
         const response = await romApi.getRoms({
           ...params,
-          ...sidecars,
+          ...requestSidecars,
           limit: 1,
           signal: controller.signal,
         });
@@ -705,7 +754,8 @@ export default defineStore("v2GalleryRoms", {
         // newer bootstrap may have replaced our entry under the same key.
         // Identity comparison avoids applying stale metadata in that race.
         if (inFlightControllers.get(ctrlKey) !== controller) return;
-        this._applyMetadata(response.data, sidecars);
+        this._applyMetadata(response.data, requestSidecars);
+        this._applyInstalledGameFilter(installedFilter);
       } catch (err) {
         if (axios.isCancel(err)) return;
         console.error("[v2GalleryRoms] bootstrap fetch failed", err);
@@ -775,10 +825,21 @@ export default defineStore("v2GalleryRoms", {
      * first window also seeds `total` and `charIndex`. */
     async fetchWindowAt(position: number): Promise<void> {
       if (position < 0) return;
+      if (
+        !this.metadataLoaded &&
+        storeGalleryFilter().filterInstalledGame !== null
+      ) {
+        await this.fetchInitialMetadata({
+          withCharIndex: false,
+          withRomIdIndex: true,
+        });
+        if (this.metadataLoaded) await this.fetchWindowAt(position);
+        return;
+      }
       const offset = alignToWindow(position);
       // Total is unknown for offset 0; for any non-initial offset, refuse
       // to fetch past total.
-      if (this.total > 0 && offset >= this.total) return;
+      if (this.metadataLoaded && offset >= this.total) return;
       if (this.loadedWindows.has(offset)) return;
       if (this.pendingWindows.has(offset)) return;
 
@@ -933,6 +994,29 @@ export default defineStore("v2GalleryRoms", {
 
       try {
         const all: SimpleRom[] = [];
+        if (storeGalleryFilter().filterInstalledGame !== null) {
+          for (
+            let offset = 0;
+            offset < this.romIdIndex.length;
+            offset += SELECT_ALL_PAGE_SIZE
+          ) {
+            const romIds = this.romIdIndex.slice(
+              offset,
+              offset + SELECT_ALL_PAGE_SIZE,
+            );
+            const response = await romApi.getRoms({
+              ...params,
+              ...SKIP_AGGREGATES,
+              limit: SELECT_ALL_PAGE_SIZE,
+              romIds,
+              signal: controller.signal,
+            });
+            if (inFlightControllers.get(ctrlKey) !== controller) return null;
+            all.push(...response.data.items);
+          }
+          return all;
+        }
+
         let page: SimpleRom[];
         do {
           const response = await romApi.getRoms({

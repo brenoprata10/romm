@@ -57,6 +57,7 @@ const buildDefaultFilterState = () => ({
   filterPhysical: null as boolean | null, // null = all, true = physical, false = has a file
   filterOwnedOnSteam: null as boolean | null, // null = all, true = owned, false = not owned
   filterVerified: null as boolean | null, // null = all, true = verified, false = not verified
+  filterInstalledGame: null as boolean | null, // null = all, true = installed, false = not installed
   selectedPlatform: null as Platform | null,
   selectedPlatforms: [] as Platform[],
   selectedGenres: [] as string[],
@@ -484,6 +485,7 @@ export default defineStore("galleryFilter", {
         this.filterPhysical !== null ||
         this.filterOwnedOnSteam !== null ||
         this.filterVerified !== null ||
+        this.filterInstalledGame !== null ||
         this.selectedPlatform ||
         this.selectedPlatforms.length > 0 ||
         this.selectedGenres.length > 0 ||
@@ -538,6 +540,7 @@ export default defineStore("galleryFilter", {
       this.filterPhysical = null;
       this.filterOwnedOnSteam = null;
       this.filterVerified = null;
+      this.filterInstalledGame = null;
       // Reset logic operators to default
       this.platformsLogic = "any";
       this.genresLogic = "any";

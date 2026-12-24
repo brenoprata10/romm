@@ -101,6 +101,7 @@ import storeGalleryRoms, {
   UNKNOWN_SECTION,
 } from "@/stores/galleryRoms";
 import storeGallerySelection from "@/stores/gallerySelection";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import storeScrollRestoration from "@/stores/scrollRestoration";
 import { isEditable } from "@/utils/editable";
 
@@ -187,6 +188,7 @@ const {
   filterSaves,
   filterStates,
   filterSoundtrack,
+  filterInstalledGame,
   selectedPlatforms,
   platformsLogic,
   selectedGenres,
@@ -220,6 +222,7 @@ const {
   selectedLengthMinHours,
   selectedLengthMaxHours,
 } = storeToRefs(galleryFilterStore);
+const { installedRomIds } = storeToRefs(useNativeDownloadsStore());
 
 // Drawer open state, bound to FilterDrawer via v-model.
 const filterDrawerOpen = ref(false);
@@ -255,6 +258,7 @@ const filterActiveCount = computed(() => {
   if (filterSaves.value !== null) n += 1;
   if (filterStates.value !== null) n += 1;
   if (filterSoundtrack.value !== null) n += 1;
+  if (filterInstalledGame.value !== null) n += 1;
   if (selectedPlatforms.value.length > 0) n += 1;
   for (const arr of [
     selectedGenres,
@@ -300,6 +304,7 @@ watch(
     filterSaves,
     filterStates,
     filterSoundtrack,
+    filterInstalledGame,
     selectedPlatforms,
     platformsLogic,
     selectedGenres,
@@ -337,6 +342,15 @@ watch(
     void galleryRoms.refreshResults(commitRefresh);
   },
   { deep: true },
+);
+
+watch(
+  () => [...installedRomIds.value].sort((a, b) => a - b).join(","),
+  () => {
+    if (filterInstalledGame.value !== null) {
+      void galleryRoms.refreshResults(commitRefresh);
+    }
+  },
 );
 
 const { supportsWebp } = useWebpSupport();
@@ -378,6 +392,7 @@ const scrollerRef = ref<InstanceType<typeof RVirtualScroller> | null>(null);
 const scrollerEl = computed(() => scrollerRef.value?.containerEl ?? null);
 // A jump to "M" means nothing unless the gallery is in letter order.
 const lettersSupported = computed(() => {
+  if (filterInstalledGame.value !== null) return false;
   const key = galleryRoms.effectiveOrderBy;
   return key !== null && orderSupportsLetters(key);
 });
@@ -387,6 +402,7 @@ const jumpMenuVisible = computed(
 // The other sorts group by a label (a year, a platform, a size range). Read
 // off the order `charIndex` holds, since a refresh keeps the old one on screen.
 const sectionsSupported = computed(() => {
+  if (filterInstalledGame.value !== null) return false;
   const key = galleryRoms.charIndexOrderBy;
   return key !== null && !orderSupportsLetters(key);
 });
