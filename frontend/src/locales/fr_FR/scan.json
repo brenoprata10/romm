@@ -49,6 +49,7 @@
   "scan-options": "Type de scan",
   "scan-types": "Types d'analyse",
   "scanning": "Analyse en cours",
+  "scanning-installed-games": "Analyse des jeux installés",
   "scanning-library": "Analyse de la bibliothèque. Cliquez pour voir",
   "scanning-platform": "Analyse de {platform}…",
   "section-metadata": "Métadonnées",

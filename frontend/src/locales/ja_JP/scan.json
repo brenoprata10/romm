@@ -49,6 +49,7 @@
   "scan-options": "スキャンオプション",
   "scan-types": "スキャンタイプ",
   "scanning": "スキャン中",
+  "scanning-installed-games": "インストール済みゲームをスキャン中",
   "scanning-library": "ライブラリをスキャン中。クリックで表示",
   "scanning-platform": "{platform} をスキャン中…",
   "section-metadata": "メタデータ",

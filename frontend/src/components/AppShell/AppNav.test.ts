@@ -27,6 +27,9 @@ vi.mock("@/islands/conversion/components/ConvertingIndicator.vue", () => ({
 vi.mock("@/components/AppShell/ScanningIndicator.vue", () => ({
   default: { template: "<div />" },
 }));
+vi.mock("@/components/AppShell/InstalledGamesScanningIndicator.vue", () => ({
+  default: { template: "<div />" },
+}));
 vi.mock("@/components/AppShell/UserMenu.vue", () => ({
   default: { template: "<div />" },
 }));

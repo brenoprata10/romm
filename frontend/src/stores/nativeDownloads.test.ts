@@ -1,6 +1,9 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NativeDownloadEvent } from "@/services/tauriDownloads";
+import type {
+  NativeDownloadEvent,
+  NativeDownloadedRomFile,
+} from "@/services/tauriDownloads";
 import type { SimpleRom } from "@/stores/roms";
 import { romFixture } from "@/utils/rom.fixtures";
 
@@ -21,20 +24,31 @@ const startNativeRomDownload = vi.fn(
     _onEvent: (event: NativeDownloadEvent) => void,
   ) => Promise.resolve(),
 );
+const listNativeDownloadedRoms = vi.fn<
+  (scanId: string) => Promise<NativeDownloadedRomFile[] | null>
+>(() => Promise.resolve([]));
+const cancelNativeDownloadedRomScan = vi.fn(() => Promise.resolve());
+const getRoms = vi.fn();
 
-vi.mock("@/services/desktopServer", () => ({
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
   isRommateDesktop: () => desktop.value,
 }));
 vi.mock("@/services/desktopNotifications", () => ({
   notifyRomDownloadCompleted,
+}));
+vi.mock("@/services/api/rom", () => ({
+  default: { getRoms },
 }));
 vi.mock("@/services/desktopDownloadProgress", () => ({
   setDesktopDownloadProgress,
 }));
 vi.mock("@/services/tauriDownloads", () => ({
   cancelNativeRomDownload,
+  cancelNativeDownloadedRomScan,
   deleteNativeRom,
   isNativeRomDownloaded,
+  listNativeDownloadedRoms,
   startNativeRomDownload,
 }));
 
@@ -61,6 +75,9 @@ describe("native ROM downloads", () => {
     isNativeRomDownloaded.mockReset().mockResolvedValue(false);
     cancelNativeRomDownload.mockReset().mockResolvedValue();
     startNativeRomDownload.mockReset().mockResolvedValue();
+    listNativeDownloadedRoms.mockReset().mockResolvedValue([]);
+    cancelNativeDownloadedRomScan.mockReset().mockResolvedValue();
+    getRoms.mockReset().mockResolvedValue({ data: { items: [] } });
   });
 
   it("checks and remembers whether the ROM is already local", async () => {
@@ -72,6 +89,97 @@ describe("native ROM downloads", () => {
     expect(isNativeRomDownloaded).toHaveBeenCalledWith("game.sfc", "snes");
   });
 
+  it("matches the filesystem inventory to catalog ROMs and keeps the newest 15", async () => {
+    const { platformFixture } = await import("@/utils/platform.fixtures");
+    const platforms = (await import("@/stores/platforms")).default();
+    platforms.set([platformFixture({ id: 1, fs_slug: "snes" })]);
+
+    const inventory = Array.from({ length: 18 }, (_, index) => ({
+      platformSlug: "snes",
+      fileName: `game-${index + 1}.sfc`,
+      installedAtMs: 1_700_000_000_000 + index,
+    }));
+    listNativeDownloadedRoms.mockResolvedValue(inventory);
+    getRoms.mockResolvedValue({
+      data: {
+        items: inventory.map((file, index) =>
+          rom({ id: index + 1, fs_name: file.fileName }),
+        ),
+        limit: 200,
+      },
+    });
+
+    const store = useNativeDownloadsStore();
+    store.downloads["snes/game-18.sfc"] = {
+      id: "download-active",
+      event: "progress",
+      rom: rom({ id: 18, fs_name: "game-18.sfc" }),
+      downloaded: 1,
+      progress: 1,
+      speed: 1,
+    };
+
+    await store.refreshInstalledRoms();
+
+    expect(store.installedRoms).toHaveLength(15);
+    expect(store.installedRoms[0]?.rom.id).toBe(17);
+    expect(store.installedRoms.at(-1)?.rom.id).toBe(3);
+    expect(getRoms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        platformIds: [1],
+        limit: 200,
+        offset: 0,
+        withTotal: false,
+      }),
+    );
+  });
+
+  it("replaces an in-flight scan with the newest requested scan", async () => {
+    let completeFirstScan!: (
+      result: Awaited<ReturnType<typeof listNativeDownloadedRoms>>,
+    ) => void;
+    listNativeDownloadedRoms
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            completeFirstScan = resolve;
+          }),
+      )
+      .mockImplementationOnce(async () => {
+        completeFirstScan(null);
+        return [];
+      });
+
+    const store = useNativeDownloadsStore();
+    const first = store.refreshInstalledRoms();
+    await Promise.resolve();
+    const second = store.refreshInstalledRoms();
+    await Promise.all([first, second]);
+
+    expect(cancelNativeDownloadedRomScan).not.toHaveBeenCalled();
+    expect(listNativeDownloadedRoms).toHaveBeenCalledTimes(2);
+    expect(store.scanningInstalledRoms).toBe(false);
+  });
+
+  it("starts one startup scan and refreshes it every ten minutes", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const store = useNativeDownloadsStore();
+      store.startInstalledRomPolling();
+      store.startInstalledRomPolling();
+      expect(listNativeDownloadedRoms).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      expect(listNativeDownloadedRoms).toHaveBeenCalledTimes(2);
+
+      store.stopInstalledRomPolling();
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      expect(listNativeDownloadedRoms).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("deletes the local ROM and clears its cached downloaded state", async () => {
     const store = useNativeDownloadsStore();
     store.localFiles["snes/game.sfc"] = true;
@@ -80,6 +188,7 @@ describe("native ROM downloads", () => {
 
     expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes");
     expect(store.localFiles["snes/game.sfc"]).toBe(false);
+    expect(listNativeDownloadedRoms).toHaveBeenCalledOnce();
   });
 
   it("keeps the downloaded state when local deletion fails", async () => {
@@ -170,6 +279,7 @@ describe("native ROM downloads", () => {
     });
     expect(store.localFiles["snes/game.sfc"]).toBe(true);
     expect(notifyRomDownloadCompleted).toHaveBeenCalledWith("Metroid");
+    expect(listNativeDownloadedRoms).toHaveBeenCalledOnce();
 
     await store.cancelDownload(id!);
     expect(cancelNativeRomDownload).not.toHaveBeenCalled();

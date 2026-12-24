@@ -49,6 +49,7 @@
   "scan-options": "گزینه‌های اسکن",
   "scan-types": "انواع اسکن",
   "scanning": "در حال اسکن",
+  "scanning-installed-games": "در حال بررسی بازی‌های نصب‌شده",
   "scanning-library": "در حال اسکن کتابخانه. برای مشاهده کلیک کنید",
   "scanning-platform": "در حال اسکن {platform}…",
   "section-metadata": "فراداده",

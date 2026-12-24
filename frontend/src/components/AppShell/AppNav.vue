@@ -14,6 +14,7 @@ import { useWindowScroll } from "@vueuse/core";
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import InstalledGamesScanningIndicator from "@/components/AppShell/InstalledGamesScanningIndicator.vue";
 import NavigationControls from "@/components/AppShell/NavigationControls.vue";
 import ScanningIndicator from "@/components/AppShell/ScanningIndicator.vue";
 import UserMenu from "@/components/AppShell/UserMenu.vue";
@@ -125,6 +126,7 @@ const scrolled = computed(
 
       <div class="r-nav__right">
         <ScanningIndicator />
+        <InstalledGamesScanningIndicator />
         <ConvertingIndicator />
         <NowPlayingPill v-if="smAndDown" />
         <UserMenu />

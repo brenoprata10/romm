@@ -10,6 +10,7 @@
   "empty-upload-cta": "ゲームをアップロード",
   "empty-upload-desc": "ROMファイルをドラッグ&ドロップするか、コンピュータから選択します。自分で少数のゲームを追加するのに最適です。",
   "empty-upload-title": "手動でアップロード",
+  "installed": "最近インストール",
   "live-session-host": "ホスト: {user}",
   "live-session-host-unknown": "ホスト: 他のプレイヤー",
   "live-session-live": "ライブ",

@@ -10,6 +10,7 @@
   "empty-upload-cta": "Upload games",
   "empty-upload-desc": "Drag and drop ROM files or pick them from your computer. Best when you want to add a few games yourself.",
   "empty-upload-title": "Upload manually",
+  "installed": "Recently Installed",
   "live-session-host": "Hosted by {user}",
   "live-session-host-unknown": "Hosted by another player",
   "live-session-live": "Live",

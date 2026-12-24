@@ -49,6 +49,7 @@
   "scan-options": "Параметри сканування",
   "scan-types": "Типи сканування",
   "scanning": "Сканування",
+  "scanning-installed-games": "Сканування встановлених ігор",
   "scanning-library": "Сканування бібліотеки. Натисніть, щоб переглянути.",
   "scanning-platform": "Сканування платформи {platform}…",
   "section-metadata": "Метадані",

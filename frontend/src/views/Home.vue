@@ -29,6 +29,7 @@ import LiveSessionCard from "@/islands/streaming/components/LiveSessionCard.vue"
 import { useStreamingStore } from "@/islands/streaming/store";
 import { RChip, RDivider, RIcon, RSkeletonBlock } from "@/lib";
 import { ROUTES } from "@/plugins/router";
+import { isRommateDesktop } from "@/services/desktopServer";
 import romApi, {
   RECENT_PLAYED_ROMS_LIMIT,
   RECENT_ROMS_LIMIT,
@@ -36,6 +37,10 @@ import romApi, {
 } from "@/services/api/rom";
 import setupApi from "@/services/api/setup";
 import storeCollections from "@/stores/collections";
+import {
+  INSTALLED_ROMS_LIMIT,
+  useNativeDownloadsStore,
+} from "@/stores/nativeDownloads";
 import storePlatforms from "@/stores/platforms";
 import storeRoms, { type SimpleRom } from "@/stores/roms";
 import { collectionCoverList } from "@/utils/collectionCovers";
@@ -45,6 +50,8 @@ const { t } = useI18n();
 const romsStore = storeRoms();
 const platformsStore = storePlatforms();
 const collectionsStore = storeCollections();
+const nativeDownloadsStore = useNativeDownloadsStore();
+const isDesktop = isRommateDesktop();
 const { supportsWebp, toWebp } = useWebpSupport();
 const {
   showHomeWidgets,
@@ -59,6 +66,8 @@ const {
 } = useUISettings();
 
 const { recentRoms, continuePlayingRoms } = storeToRefs(romsStore);
+const { installedRoms, scanningInstalledRoms } =
+  storeToRefs(nativeDownloadsStore);
 const { filledPlatforms, fetchingPlatforms } = storeToRefs(platformsStore);
 const {
   allCollections,
@@ -191,6 +200,7 @@ const hasContent = computed(
   () =>
     recentRoms.value.length > 0 ||
     continuePlayingRoms.value.length > 0 ||
+    (isDesktop && installedRoms.value.length > 0) ||
     filledPlatforms.value.length > 0 ||
     allCollections.value.length > 0 ||
     (showSmartCollections.value && smartCollections.value.length > 0) ||
@@ -210,7 +220,11 @@ const storesFetching = computed(
 // The first list to land with items settles on the sections; the empty
 // library waits until every load has come back empty.
 const phase = useLoadingPhase(
-  () => (!initialLoadDone.value || storesFetching.value) && !hasContent.value,
+  () =>
+    (!initialLoadDone.value ||
+      storesFetching.value ||
+      scanningInstalledRoms.value) &&
+    !hasContent.value,
   () => !hasContent.value,
 );
 
@@ -419,6 +433,37 @@ function collectionCovers(c: {
               :rom="rom"
               :webp="supportsWebp"
               :cover-src="rom.screenshot_path"
+              cover-pip
+            />
+          </template>
+        </CardRow>
+
+        <!-- Installed games -->
+        <CardRow
+          v-if="
+            isDesktop && (installedRoms.length || scanningInstalledRoms)
+          "
+          :title="t('home.installed')"
+          :count="knownCount(scanningInstalledRoms, installedRoms)"
+        >
+          <template #icon>
+            <RIcon icon="mdi-download" size="20" />
+          </template>
+          <template v-if="scanningInstalledRoms && !installedRoms.length">
+            <GameCardSkeleton
+              v-for="n in INSTALLED_ROMS_LIMIT"
+              :key="`installed-skeleton-${n}`"
+            />
+          </template>
+          <template v-else>
+            <GameCard
+              v-for="(entry, i) in installedRoms"
+              :key="`installed-${entry.rom.id}`"
+              class="r-card-fade"
+              :style="{ '--card-fade-i': i }"
+              :rom="entry.rom"
+              :webp="supportsWebp"
+              :cover-src="entry.rom.screenshot_path"
               cover-pip
             />
           </template>

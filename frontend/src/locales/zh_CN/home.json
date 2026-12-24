@@ -10,6 +10,7 @@
   "empty-upload-cta": "上传游戏",
   "empty-upload-desc": "拖放 ROM 文件或从电脑中选择文件。适合您想自行添加少量游戏的情况。",
   "empty-upload-title": "手动上传",
+  "installed": "最近安装",
   "live-session-host": "由 {user} 主持",
   "live-session-host-unknown": "由其他玩家主持",
   "live-session-live": "直播中",

@@ -49,6 +49,7 @@
   "scan-options": "스캔 옵션",
   "scan-types": "스캔 유형",
   "scanning": "스캔 중",
+  "scanning-installed-games": "설치된 게임 스캔 중",
   "scanning-library": "라이브러리 스캔 중. 클릭하여 보기",
   "scanning-platform": "{platform} 스캔 중…",
   "section-metadata": "메타데이터",

@@ -1,15 +1,23 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { isRommateDesktop } from "@/services/desktopServer";
 import { setDesktopDownloadProgress } from "@/services/desktopDownloadProgress";
 import { notifyRomDownloadCompleted } from "@/services/desktopNotifications";
 import {
+  getInstalledRomQuery,
+  resolveInstalledRomFiles,
+  type InstalledRomEntry,
+} from "@/services/installedRomScan";
+import {
+  cancelNativeDownloadedRomScan,
   cancelNativeRomDownload,
   deleteNativeRom,
   isNativeRomDownloaded,
+  listNativeDownloadedRoms,
   startNativeRomDownload,
   type NativeDownloadEvent,
 } from "@/services/tauriDownloads";
+import storePlatforms from "@/stores/platforms";
 import type { SimpleRom } from "@/stores/roms";
 
 export interface NativeRomDownload {
@@ -22,6 +30,8 @@ export interface NativeRomDownload {
 }
 
 const LOCAL_FILE_CACHE_MS = 30_000;
+export const INSTALLED_ROMS_LIMIT = 15;
+const INSTALLED_ROM_SCAN_INTERVAL_MS = 10 * 60 * 1000;
 
 export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const localFiles = ref<Record<string, boolean>>({});
@@ -31,6 +41,27 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   const activeDownloads = new Map<string, Promise<void>>();
   const pendingCancellations = new Set<string>();
   const downloadOrder = new Map<string, number>();
+  const installedRomFiles = ref<InstalledRomEntry[]>([]);
+  const scanningInstalledRoms = ref(false);
+  const installedRoms = computed(() => {
+    const downloadingRomIds = new Set(
+      Object.values(downloads.value)
+        .filter((download) => download.event !== "finished")
+        .map((download) => download.rom.id),
+    );
+    return installedRomFiles.value
+      .filter(({ rom }) => !downloadingRomIds.has(rom.id))
+      .sort(
+        (left, right) =>
+          (right.installedAtMs ?? 0) - (left.installedAtMs ?? 0),
+      )
+      .slice(0, INSTALLED_ROMS_LIMIT);
+  });
+  let scanGeneration = 0;
+  let activeScanId: string | null = null;
+  let activeCatalogController: AbortController | null = null;
+  let scanTimer: ReturnType<typeof setInterval> | null = null;
+  let lastInventorySignature: string | null = null;
   let nextDownloadId = 0;
 
   function updateNativeDownloadProgress(): void {
@@ -55,6 +86,93 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
 
   function fileKey(rom: SimpleRom): string {
     return `${rom.platform_fs_slug}/${rom.fs_name}`;
+  }
+
+  async function refreshInstalledRoms(): Promise<void> {
+    if (!isRommateDesktop()) return;
+
+    const generation = ++scanGeneration;
+    activeCatalogController?.abort();
+
+    const scanId = `installed-${Date.now()}-${generation}`;
+    const controller = new AbortController();
+    activeScanId = scanId;
+    activeCatalogController = controller;
+    scanningInstalledRoms.value = true;
+
+    try {
+      const files = await listNativeDownloadedRoms(scanId);
+      if (!files || generation !== scanGeneration) return;
+
+      if (files.length === 0) {
+        installedRomFiles.value = [];
+        lastInventorySignature = "[]";
+        return;
+      }
+
+      const platformsStore = storePlatforms();
+      if (platformsStore.allPlatforms.length === 0) {
+        await platformsStore.fetchPlatforms();
+      }
+      if (generation !== scanGeneration) return;
+
+      const { platformIds, signature } = getInstalledRomQuery(
+        files,
+        platformsStore.allPlatforms,
+      );
+      if (signature === lastInventorySignature) return;
+
+      if (platformIds.length === 0) {
+        installedRomFiles.value = [];
+        lastInventorySignature = null;
+        return;
+      }
+
+      const entries = await resolveInstalledRomFiles(
+        files,
+        platformIds,
+        controller.signal,
+      );
+      if (generation !== scanGeneration) return;
+
+      installedRomFiles.value = entries;
+      lastInventorySignature = signature;
+    } catch (error) {
+      if (generation === scanGeneration && !controller.signal.aborted) {
+        console.error("[download] Could not refresh installed ROMs.", error);
+      }
+    } finally {
+      if (activeScanId === scanId) {
+        activeScanId = null;
+        activeCatalogController = null;
+        if (generation === scanGeneration) {
+          scanningInstalledRoms.value = false;
+        }
+      }
+    }
+  }
+
+  function startInstalledRomPolling(): void {
+    if (!isRommateDesktop() || scanTimer) return;
+    void refreshInstalledRoms();
+    scanTimer = setInterval(
+      () => void refreshInstalledRoms(),
+      INSTALLED_ROM_SCAN_INTERVAL_MS,
+    );
+  }
+
+  function stopInstalledRomPolling(): void {
+    if (scanTimer) clearInterval(scanTimer);
+    scanTimer = null;
+    scanGeneration += 1;
+    activeCatalogController?.abort();
+    if (activeScanId) {
+      void cancelNativeDownloadedRomScan(activeScanId).catch(() => {});
+    }
+    activeScanId = null;
+    scanningInstalledRoms.value = false;
+    installedRomFiles.value = [];
+    lastInventorySignature = null;
   }
 
   async function checkLocalFile(
@@ -119,6 +237,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       downloadOrder.delete(event.id);
       localFiles.value[key] = true;
       localFileCheckedAt.value[key] = Date.now();
+      void refreshInstalledRoms();
       updateNativeDownloadProgress();
       return;
     }
@@ -127,6 +246,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     downloadOrder.delete(event.id);
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
+    void refreshInstalledRoms();
     updateNativeDownloadProgress();
   }
 
@@ -155,6 +275,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     await deleteNativeRom(rom.fs_name, rom.platform_fs_slug);
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
+    void refreshInstalledRoms();
   }
 
   function cancelDownload(id: string): Promise<void> {
@@ -268,6 +389,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       pendingCancellations.delete(downloadId);
       localFiles.value[key] = false;
       localFileCheckedAt.value[key] = Date.now();
+      void refreshInstalledRoms();
       updateNativeDownloadProgress();
       rejectOnce(new Error("The native download failed."));
     };
@@ -280,6 +402,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
         pendingCancellations.delete(downloadId);
         localFiles.value[key] = false;
         localFileCheckedAt.value[key] = Date.now();
+        void refreshInstalledRoms();
         updateNativeDownloadProgress();
         rejectOnce(error instanceof Error ? error : new Error(String(error)));
       },
@@ -291,7 +414,12 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   return {
     localFiles,
     downloads,
+    installedRoms,
+    scanningInstalledRoms,
     checkLocalFile,
+    refreshInstalledRoms,
+    startInstalledRomPolling,
+    stopInstalledRomPolling,
     downloadRom,
     deleteLocalRom,
     cancelDownload,

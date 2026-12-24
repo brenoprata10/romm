@@ -41,6 +41,7 @@ import { useStreamingStore } from "@/islands/streaming/store";
 import { isRommateDesktop } from "@/services/desktopServer";
 import socket from "@/services/socket";
 import storeCollections from "@/stores/collections";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import { useNativeStore } from "@/stores/native";
 import storePlatforms from "@/stores/platforms";
 import storePlaying from "@/stores/playing";
@@ -86,6 +87,7 @@ const collectionsStore = storeCollections();
 const platformsStore = storePlatforms();
 const streamingStore = useStreamingStore();
 const nativeStore = useNativeStore();
+const nativeDownloadsStore = useNativeDownloadsStore();
 
 const playingStore = storePlaying();
 
@@ -151,6 +153,7 @@ let removeOverlayRouteDismiss: (() => void) | null = null;
 let removeQueryNavigationGuard: (() => void) | null = null;
 
 onMounted(() => {
+  nativeDownloadsStore.startInstalledRomPolling();
   installInputModality();
   installGamepad();
   installGlobalHotkeys();
@@ -200,6 +203,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  nativeDownloadsStore.stopInstalledRomPolling();
   removeBackMorph?.();
   removeBackMorph = null;
   removeGalleryProvenance?.();

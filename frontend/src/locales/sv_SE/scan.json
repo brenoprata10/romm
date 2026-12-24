@@ -49,6 +49,7 @@
   "scan-options": "Alternativ för genomsökning",
   "scan-types": "Typer av genomsökning",
   "scanning": "Genomsöker",
+  "scanning-installed-games": "Söker igenom installerade spel",
   "scanning-library": "Genomsöker biblioteket. Klicka för att visa",
   "scanning-platform": "Genomsöker {platform}…",
   "section-metadata": "Metadata",

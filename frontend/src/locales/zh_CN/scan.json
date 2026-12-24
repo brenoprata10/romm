@@ -49,6 +49,7 @@
   "scan-options": "扫描选项",
   "scan-types": "扫描类型",
   "scanning": "扫描中",
+  "scanning-installed-games": "正在扫描已安装的游戏",
   "scanning-library": "正在扫描游戏库。点击查看",
   "scanning-platform": "正在扫描 {platform}…",
   "section-metadata": "元数据",

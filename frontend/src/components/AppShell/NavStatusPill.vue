@@ -14,6 +14,7 @@ const props = defineProps<{
   counter?: string | null;
   /** Percent done; null or unset runs the bar indeterminate. */
   progress?: number | null;
+  disabled?: boolean;
   to?: RouteLocationRaw;
 }>();
 
@@ -28,6 +29,7 @@ const tag = computed<Component | string>(() =>
     v-bind="$attrs"
     :to="to"
     :type="to ? undefined : 'button'"
+    :disabled="tag === 'button' ? disabled : undefined"
     class="r-nav-status-pill"
   >
     <span class="r-nav-status-pill__row">

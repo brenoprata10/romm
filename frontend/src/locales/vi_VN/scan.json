@@ -49,6 +49,7 @@
   "scan-options": "Tuỳ chọn quét",
   "scan-types": "Kiểu quét",
   "scanning": "Đang quét",
+  "scanning-installed-games": "Đang quét trò chơi đã cài đặt",
   "scanning-library": "Đang quét thư viện. Bấm để xem",
   "scanning-platform": "Đang quét {platform}…",
   "section-metadata": "Metadata",

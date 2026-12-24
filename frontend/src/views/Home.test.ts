@@ -33,6 +33,34 @@ const { getLibraryInfo, getRecommendedRoms } = vi.hoisted(() => ({
   getLibraryInfo: vi.fn(),
   getRecommendedRoms: vi.fn(),
 }));
+const homeNativeState = vi.hoisted(() => ({
+  desktop: false,
+  installedRoms: null as { value: unknown[] } | null,
+  scanningInstalledRoms: null as { value: boolean } | null,
+}));
+
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  isRommateDesktop: () => homeNativeState.desktop,
+}));
+
+vi.mock("@/stores/nativeDownloads", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/stores/nativeDownloads")
+  >();
+  const { ref } = await import("vue");
+  const installedRoms = ref<unknown[]>([]);
+  const scanningInstalledRoms = ref(false);
+  homeNativeState.installedRoms = installedRoms;
+  homeNativeState.scanningInstalledRoms = scanningInstalledRoms;
+  return {
+    ...actual,
+    useNativeDownloadsStore: () => ({
+      installedRoms,
+      scanningInstalledRoms,
+    }),
+  };
+});
 
 vi.mock("@/services/api/setup", () => ({
   default: { getLibraryInfo },
@@ -245,12 +273,50 @@ function findRow(wrapper: ReturnType<typeof mountHome>, title: string) {
 
 describe("Home", () => {
   beforeEach(() => {
+    homeNativeState.desktop = false;
+    if (homeNativeState.installedRoms) {
+      homeNativeState.installedRoms.value = [];
+    }
+    if (homeNativeState.scanningInstalledRoms) {
+      homeNativeState.scanningInstalledRoms.value = false;
+    }
     getLibraryInfo.mockReset();
     getLibraryInfo.mockResolvedValue({
       data: { library_ready: true, existing_platforms: [] },
     });
     getRecommendedRoms.mockReset();
     getRecommendedRoms.mockResolvedValue({ data: [] });
+  });
+
+  it("shows the desktop Installed row immediately after Continue Playing", async () => {
+    homeNativeState.desktop = true;
+    homeNativeState.installedRoms!.value = [
+      { rom: rom(9), installedAtMs: 1_700_000_000_000 },
+    ];
+    stubHomeFetches(true);
+
+    const wrapper = mountHome();
+    await flushPromises();
+
+    const rowTitles = wrapper
+      .findAll("section h2")
+      .map((heading) => heading.text());
+    expect(rowTitles.indexOf("home.installed")).toBe(
+      rowTitles.indexOf("home.continue-playing") + 1,
+    );
+  });
+
+  it("keeps the Installed row hidden outside the desktop app", async () => {
+    homeNativeState.desktop = false;
+    homeNativeState.installedRoms!.value = [
+      { rom: rom(9), installedAtMs: 1_700_000_000_000 },
+    ];
+    stubHomeFetches(true);
+
+    const wrapper = mountHome();
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain("home.installed");
   });
 
   it("never walks the filesystem for a populated library", async () => {

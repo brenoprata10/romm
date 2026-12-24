@@ -49,6 +49,7 @@
   "scan-options": "Scan-Optionen",
   "scan-types": "Scan-Typen",
   "scanning": "Scannt",
+  "scanning-installed-games": "Installierte Spiele werden gescannt",
   "scanning-library": "Bibliothek wird gescannt. Klicke zum Anzeigen",
   "scanning-platform": "Scanne {platform}…",
   "section-metadata": "Metadaten",

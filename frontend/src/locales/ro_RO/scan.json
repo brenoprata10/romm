@@ -49,6 +49,7 @@
   "scan-options": "Tip de scanare",
   "scan-types": "Tipuri de scanare",
   "scanning": "Se scanează",
+  "scanning-installed-games": "Se scanează jocurile instalate",
   "scanning-library": "Se scanează biblioteca. Apasă pentru detalii",
   "scanning-platform": "Se scanează {platform}…",
   "section-metadata": "Metadate",

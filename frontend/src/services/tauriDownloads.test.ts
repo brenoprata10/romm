@@ -18,8 +18,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const {
   cancelNativeRomDownload,
+  cancelNativeDownloadedRomScan,
   deleteNativeRom,
   isNativeRomDownloaded,
+  listNativeDownloadedRoms,
   openNativeDownloadDirectory,
   startNativeRomDownload,
 } = await import("@/services/tauriDownloads");
@@ -38,6 +40,32 @@ describe("Tauri ROM downloads", () => {
       fileName: "game.sfc",
       platformSlug: "snes",
     });
+  });
+
+  it("lists downloaded ROM identities and install timestamps", async () => {
+    const inventory = [
+      {
+        platformSlug: "snes",
+        fileName: "game.sfc",
+        installedAtMs: 1_700_000_000_000,
+      },
+    ];
+    harness.invoke.mockResolvedValue(inventory);
+
+    await expect(listNativeDownloadedRoms("scan-1")).resolves.toEqual(inventory);
+    expect(harness.invoke).toHaveBeenCalledWith(
+      "command_list_downloaded_roms",
+      { scanId: "scan-1" },
+    );
+  });
+
+  it("cancels a filesystem inventory scan by its ID", async () => {
+    await cancelNativeDownloadedRomScan("scan-1");
+
+    expect(harness.invoke).toHaveBeenCalledWith(
+      "command_cancel_downloaded_rom_scan",
+      { scanId: "scan-1" },
+    );
   });
 
   it("deletes only the local ROM path through the Tauri command", async () => {

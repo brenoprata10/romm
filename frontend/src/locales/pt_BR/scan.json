@@ -49,6 +49,7 @@
   "scan-options": "Opções de escaneamento",
   "scan-types": "Tipos de varredura",
   "scanning": "Varrendo",
+  "scanning-installed-games": "Verificando jogos instalados",
   "scanning-library": "Varrendo a biblioteca. Clique para visualizar",
   "scanning-platform": "Varrendo {platform}…",
   "section-metadata": "Metadados",

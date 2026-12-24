@@ -49,6 +49,7 @@
   "scan-options": "Tarama seçenekleri",
   "scan-types": "Tarama türleri",
   "scanning": "Taranıyor",
+  "scanning-installed-games": "Yüklü oyunlar taranıyor",
   "scanning-library": "Kütüphane taranıyor. Görüntülemek için tıklayın",
   "scanning-platform": "{platform} taranıyor…",
   "section-metadata": "Meta veri",

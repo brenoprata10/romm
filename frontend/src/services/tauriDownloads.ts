@@ -14,6 +14,12 @@ export type NativeDownloadEvent =
   | { event: "cancelled"; id: string }
   | { event: "failed"; id: string };
 
+export interface NativeDownloadedRomFile {
+  platformSlug: string;
+  fileName: string;
+  installedAtMs: number | null;
+}
+
 const activeChannels = new Map<string, Channel<NativeDownloadEvent>>();
 
 export async function isNativeRomDownloaded(
@@ -24,6 +30,21 @@ export async function isNativeRomDownloaded(
     fileName,
     platformSlug,
   });
+}
+
+export async function listNativeDownloadedRoms(
+  scanId: string,
+): Promise<NativeDownloadedRomFile[] | null> {
+  return invoke<NativeDownloadedRomFile[] | null>(
+    "command_list_downloaded_roms",
+    { scanId },
+  );
+}
+
+export async function cancelNativeDownloadedRomScan(
+  scanId: string,
+): Promise<void> {
+  await invoke<void>("command_cancel_downloaded_rom_scan", { scanId });
 }
 
 export async function deleteNativeRom(
