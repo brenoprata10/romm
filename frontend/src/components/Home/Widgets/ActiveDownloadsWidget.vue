@@ -35,6 +35,7 @@ function downloadedLabel(download: NativeRomDownload): string {
 }
 
 function speedLabel(download: NativeRomDownload): string {
+  if (download.event === "waiting") return t("common.waiting");
   if (download.event !== "progress") return t("common.loading");
   return `${formatBytes(download.speed * 1024 ** 2, 0)}/s`;
 }

@@ -177,6 +177,25 @@ describe("ActiveDownloadsWidget", () => {
     expect(wrapper.text()).toContain("common.loading");
   });
 
+  it("shows waiting while a download is queued", () => {
+    const store = useNativeDownloadsStore();
+    const game = rom();
+    store.downloads = {
+      "snes/chrono-trigger.sfc": download(game, {
+        event: "waiting",
+        downloaded: 0,
+        progress: 0,
+        speed: 0,
+      }),
+    };
+
+    const wrapper = mountWidget();
+
+    expect(wrapper.find(".progress").exists()).toBe(false);
+    expect(wrapper.text()).toContain("common.waiting");
+    expect(wrapper.text()).not.toContain("common.loading");
+  });
+
   it("cancels a download from its card action", async () => {
     const store = useNativeDownloadsStore();
     const game = rom();

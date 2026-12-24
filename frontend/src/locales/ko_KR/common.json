@@ -175,6 +175,7 @@
   "virtual-collection": "자동 생성된 모음집",
   "virtual-collections": "자동 생성된 모음집",
   "visibility": "공개 범위",
+  "waiting": "대기 중",
   "warning": "경고:",
   "websocket-unreachable-retrying": "WebSocket 연결을 사용할 수 없습니다. 재시도 중…",
   "whats-new": "새로운 기능 보기",

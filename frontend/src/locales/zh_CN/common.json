@@ -175,6 +175,7 @@
   "virtual-collection": "自动生成的集合",
   "virtual-collections": "自动生成的集合",
   "visibility": "可见性",
+  "waiting": "等待中",
   "warning": "警告：",
   "websocket-unreachable-retrying": "WebSocket 连接不可用，正在重试…",
   "whats-new": "查看新功能",

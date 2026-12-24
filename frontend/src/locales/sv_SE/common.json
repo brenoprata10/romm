@@ -175,6 +175,7 @@
   "virtual-collection": "Automatiskt skapad samling",
   "virtual-collections": "Automatiskt skapade samlingar",
   "visibility": "Synlighet",
+  "waiting": "Väntar",
   "warning": "VARNING:",
   "websocket-unreachable-retrying": "WebSocket-anslutningen är inte tillgänglig. Försöker igen…",
   "whats-new": "Se vad som är nytt",
