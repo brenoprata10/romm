@@ -16,19 +16,25 @@ import { selectionBarOutline } from "./selectionBarOutline";
 const {
   addRomsToCollection,
   createCollection,
+  bulkDownloadRoms,
+  downloadRom,
   getCollections,
   removeRomsFromCollection,
   selectAll,
   snackbarError,
+  snackbarInfo,
   snackbarSuccess,
   updateUserRomProps,
 } = vi.hoisted(() => ({
   addRomsToCollection: vi.fn(),
+  bulkDownloadRoms: vi.fn(),
   createCollection: vi.fn(),
+  downloadRom: vi.fn(),
   getCollections: vi.fn(),
   removeRomsFromCollection: vi.fn(),
   selectAll: vi.fn(),
   snackbarError: vi.fn(),
+  snackbarInfo: vi.fn(),
   snackbarSuccess: vi.fn(),
   updateUserRomProps: vi.fn(),
 }));
@@ -67,7 +73,12 @@ vi.mock("@/services/api/collection", () => ({
 vi.mock("@/services/api/rom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/api/rom")>();
   return {
-    default: { ...actual.default, updateUserRomProps },
+    default: {
+      ...actual.default,
+      bulkDownloadRoms,
+      downloadRom,
+      updateUserRomProps,
+    },
   };
 });
 
@@ -76,7 +87,7 @@ vi.mock("@/composables/useSnackbar", () => ({
     success: snackbarSuccess,
     error: snackbarError,
     warning: vi.fn(),
-    info: vi.fn(),
+    info: snackbarInfo,
   }),
 }));
 
@@ -287,6 +298,13 @@ describe("SelectionBar bulk favorite", () => {
 });
 
 describe("SelectionBar download", () => {
+  beforeEach(() => {
+    bulkDownloadRoms.mockReset();
+    downloadRom.mockReset();
+    snackbarInfo.mockReset();
+    snackbarError.mockReset();
+  });
+
   it("offers the download action by default", () => {
     select(rom(1));
 
@@ -305,6 +323,33 @@ describe("SelectionBar download", () => {
         .find('[aria-label="gallery.selection-download"]')
         .exists(),
     ).toBe(false);
+  });
+
+  it("keeps the browser bulk ZIP for multi-selection", async () => {
+    select(rom(1), rom(2));
+    const wrapper = mountBar();
+
+    await wrapper
+      .get('[aria-label="gallery.selection-download"]')
+      .trigger("click");
+
+    expect(bulkDownloadRoms).toHaveBeenCalledWith({ romIDs: [1, 2] });
+    expect(snackbarInfo).toHaveBeenCalledWith(
+      'gallery.selection-download-many:{"n":2}',
+    );
+  });
+
+  it("keeps the browser single-ROM download", async () => {
+    const selected = rom(1);
+    select(selected);
+    const wrapper = mountBar();
+
+    await wrapper
+      .get('[aria-label="gallery.selection-download"]')
+      .trigger("click");
+
+    expect(downloadRom).toHaveBeenCalledWith({ rom: selected });
+    expect(bulkDownloadRoms).not.toHaveBeenCalled();
   });
 });
 

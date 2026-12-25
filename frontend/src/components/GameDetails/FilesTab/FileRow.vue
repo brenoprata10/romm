@@ -226,6 +226,7 @@ const hasAnyHash = computed(
 
     <div class="r-file-row__actions">
       <RButton
+        v-if="false"
         icon="mdi-download-outline"
         variant="text"
         size="small"

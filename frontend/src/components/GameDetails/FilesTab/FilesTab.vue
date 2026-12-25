@@ -616,6 +616,7 @@ function refreshRom() {
 
         <div v-if="selectedCount > 0" class="r-files__toolbar-actions">
           <RButton
+            v-if="false"
             icon="mdi-cloud-download-outline"
             variant="text"
             size="small"

@@ -12,6 +12,7 @@ const {
   emitter,
   routeQuery,
   grants,
+  downloadRom,
 } = vi.hoisted(() => ({
   uploadRoms: vi.fn(),
   refetchRom: vi.fn(),
@@ -25,6 +26,7 @@ const {
   emitter: { emit: vi.fn() },
   routeQuery: { tab: "files", subtab: undefined as string | undefined },
   grants: { upload: true, delete: false },
+  downloadRom: vi.fn(),
 }));
 
 vi.mock("vue-i18n");
@@ -38,7 +40,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/services/api/rom", () => ({
-  default: { uploadRoms, deleteRomFile: vi.fn() },
+  default: { uploadRoms, deleteRomFile: vi.fn(), downloadRom },
 }));
 vi.mock("@/composables/useCan", async () => {
   const { computed } = await import("vue");
@@ -252,8 +254,7 @@ describe("FilesTab on a rom missing from the filesystem", () => {
     grants.upload = true;
   });
 
-  // Nothing is on disk to fetch, so the download endpoint would 404.
-  it("marks every row missing and refuses the fetch actions", async () => {
+  it("marks every row missing and hides the file download actions", async () => {
     const wrapper = mountTab(rom({ missing_from_fs: true }));
     await flushPromises();
 
@@ -263,18 +264,29 @@ describe("FilesTab on a rom missing from the filesystem", () => {
 
     wrapper.findAllComponents({ name: "FileRow" })[0]!.vm.$emit("toggle");
     await flushPromises();
-    const download = wrapper
-      .findAll("button.btn")
-      .find((b) => b.attributes("data-icon") === "mdi-cloud-download-outline");
-    expect(download?.attributes("disabled")).toBeDefined();
+    expect(
+      wrapper.find('button[data-icon="mdi-cloud-download-outline"]').exists(),
+    ).toBe(false);
+    expect(
+      wrapper.find('button[data-icon="mdi-download-outline"]').exists(),
+    ).toBe(false);
   });
 
-  it("leaves the actions alone when the rom is on disk", async () => {
+  it("hides file download actions when the rom is on disk too", async () => {
     const wrapper = mountTab();
     await flushPromises();
 
     const rows = wrapper.findAllComponents({ name: "FileRow" });
     expect(rows.every((r) => r.props("missing") === false)).toBe(true);
+    expect(
+      wrapper.find('button[data-icon="mdi-download-outline"]').exists(),
+    ).toBe(false);
+
+    rows[0]!.vm.$emit("toggle");
+    await flushPromises();
+    expect(
+      wrapper.find('button[data-icon="mdi-cloud-download-outline"]').exists(),
+    ).toBe(false);
   });
 });
 

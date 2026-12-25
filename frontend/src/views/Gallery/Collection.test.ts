@@ -20,6 +20,7 @@ const {
   getCollection,
   getRandomRom,
   getRoms,
+  bulkDownloadRoms,
   getVirtualCollection,
   push,
   replace,
@@ -30,6 +31,7 @@ const {
   getCollection: vi.fn(),
   getRandomRom: vi.fn(),
   getRoms: vi.fn(),
+  bulkDownloadRoms: vi.fn(),
   getVirtualCollection: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -70,7 +72,7 @@ vi.mock("@/plugins/router", () => ({
 }));
 
 vi.mock("@/services/api/rom", () => ({
-  default: { getRandomRom, getRoms, bulkDownloadRoms: vi.fn() },
+  default: { getRandomRom, getRoms, bulkDownloadRoms },
 }));
 
 vi.mock("@/services/api/collection", () => ({
@@ -98,8 +100,8 @@ vi.mock("@/components/Gallery/GalleryShell.vue", () => ({
 vi.mock("@/components/Gallery/CollectionHead.vue", () => ({
   default: defineComponent({
     props: { collection: { type: Object, default: null } },
-    emits: ["random"],
-    template: `<header><span class="rom-count">{{ collection?.rom_count }}</span><button class="random" @click="$emit('random')" /></header>`,
+    emits: ["random", "download"],
+    template: `<header><span class="rom-count">{{ collection?.rom_count }}</span><button class="random" @click="$emit('random')" /><button class="download" @click="$emit('download')" /></header>`,
   }),
 }));
 
@@ -187,6 +189,9 @@ function runRouteGuards(name: string, collection: string) {
 
 describe("Collection view random rom", () => {
   beforeEach(() => {
+    bulkDownloadRoms.mockReset();
+    snackbarError.mockReset();
+    snackbarInfo.mockReset();
     routeGuards.length = 0;
     routeState.name = "collection";
     routeState.params = { collection: "1" };
@@ -195,6 +200,18 @@ describe("Collection view random rom", () => {
       Promise.resolve({ data: collection(id) }),
     );
     storeCollections().setCollections([collection(1), collection(2)]);
+  });
+
+  it("keeps collection ZIP downloads in the web frontend", async () => {
+    const wrapper = await mountView();
+    await wrapper.get("button.download").trigger("click");
+
+    expect(bulkDownloadRoms).toHaveBeenCalledWith({
+      collectionId: 1,
+      virtualCollectionId: undefined,
+      smartCollectionId: undefined,
+      filename: "Collection 1.zip",
+    });
   });
 
   it("resolves a pick with a single scoped request", async () => {

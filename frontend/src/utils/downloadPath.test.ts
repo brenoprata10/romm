@@ -216,6 +216,7 @@ describe("getSoleRomFile", () => {
     expect(getSoleRomFile(romFixture({}))).toBeNull();
   });
 });
+
 describe("getDownloadPath format", () => {
   it("adds the requested format to the query", () => {
     const rom = romFixture({
