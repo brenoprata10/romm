@@ -21,6 +21,12 @@ const favLabel = computed(() =>
     : t("rom.add-to-favorites"),
 );
 
+const downloadActionLabel = computed(() => {
+  if (!actions.canInstallLocally.value) return t("rom.download");
+  if (actions.isLocalRomDownloaded.value) return t("rom.reinstall");
+  return t("rom.install");
+});
+
 const hasPrimaryActions = computed(
   () =>
     actions.canPlayLocally.value ||
@@ -67,7 +73,7 @@ function run(fn: () => void | Promise<void>) {
   />
   <RMenuItem
     v-if="actions.canDownload.value"
-    :label="t(actions.canInstallLocally.value ? 'rom.install' : 'rom.download')"
+    :label="downloadActionLabel"
     icon="mdi-download"
     @click="run(actions.download)"
   />
