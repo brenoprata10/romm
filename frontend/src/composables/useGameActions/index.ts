@@ -153,13 +153,20 @@ export function useGameActions(
     const rom = getRom();
     return rom ? `${rom.platform_fs_slug}/${rom.fs_name}` : null;
   });
+  const isLocalRomDownloaded = computed(() => {
+    const key = localDownloadKey.value;
+    return Boolean(
+      isRommateDesktop() && key && nativeDownloads.localFiles[key] === true,
+    );
+  });
+  const canOpenDownloadDirectory = computed(
+    () => isLocalRomDownloaded.value,
+  );
   const canDeleteLocalDownload = computed(() => {
     const key = localDownloadKey.value;
     const download = key ? nativeDownloads.downloads[key] : undefined;
     return Boolean(
-      isRommateDesktop() &&
-        key &&
-        nativeDownloads.localFiles[key] &&
+      isLocalRomDownloaded.value &&
         (!download || download.event === "finished"),
     );
   });
@@ -830,6 +837,8 @@ export function useGameActions(
     canOpenInSteam,
     canDownload,
     canInstallLocally,
+    isLocalRomDownloaded,
+    canOpenDownloadDirectory,
     retroarchLaunchPending,
     canDeleteLocalDownload,
     localDownloadDeletePending,

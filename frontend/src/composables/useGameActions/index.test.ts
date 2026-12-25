@@ -289,6 +289,15 @@ describe("useGameActions.deleteLocalDownload", () => {
     expect(actions.canDeleteLocalDownload.value).toBe(true);
   });
 
+  it("offers the local folder for a downloaded desktop ROM", () => {
+    desktop.value = true;
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;
+    const actions = useGameActions(() => romWithStatus());
+
+    expect(actions.isLocalRomDownloaded.value).toBe(true);
+    expect(actions.canOpenDownloadDirectory.value).toBe(true);
+  });
+
   it("hides local deletion while the ROM is downloading", () => {
     desktop.value = true;
     nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc"] = true;

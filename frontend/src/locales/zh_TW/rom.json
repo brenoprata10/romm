@@ -380,6 +380,7 @@
   "refreshing-files": "正在重新整理 {name} 的檔案…",
   "refreshing-metadata": "正在更新 {name} 的元數據…",
   "regions": "地區",
+  "reinstall": "重新安裝",
   "related-dlc": "DLC",
   "related-expansions": "資料片",
   "related-ports": "移植版",

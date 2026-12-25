@@ -20,6 +20,8 @@ type Flags = {
   canJoinStream: boolean;
   canDownload: boolean;
   canInstallLocally: boolean;
+  isLocalRomDownloaded: boolean;
+  canOpenDownloadDirectory: boolean;
   canInstallOnDevice: boolean;
 };
 
@@ -29,7 +31,7 @@ type Flags = {
 let joinActionLabel = "";
 let streamActionLabel = "";
 
-const flags: Flags = {
+const defaultFlags: Flags = {
   canPlayLocally: true,
   canPlayStream: false,
   canDownload: true,
@@ -45,7 +47,12 @@ const flags: Flags = {
   canJoinStream: false,
   canInstallOnDevice: false,
   canInstallLocally: true,
+  isLocalRomDownloaded: false,
+  canOpenDownloadDirectory: false,
 };
+const flags: Flags = { ...defaultFlags };
+
+const openDownloadDirectory = vi.fn();
 
 vi.mock("@/composables/useGameActions", () => ({
   useGameActions: () =>
@@ -64,6 +71,7 @@ vi.mock("@/composables/useGameActions", () => ({
           if (prop === "downloadFormats") return { value: [] };
           if (prop === "joinActionLabel") return { value: joinActionLabel };
           if (prop === "streamActionLabel") return { value: streamActionLabel };
+          if (prop === "openDownloadDirectory") return openDownloadDirectory;
           return vi.fn();
         },
       },
@@ -72,7 +80,8 @@ vi.mock("@/composables/useGameActions", () => ({
 
 const RMenuItem = {
   props: ["label"],
-  template: `<li class="item">{{ label }}</li>`,
+  emits: ["click"],
+  template: `<li class="item" @click="$emit('click')">{{ label }}</li>`,
 };
 const RDivider = { template: `<hr class="divider" />` };
 
@@ -81,7 +90,8 @@ function mountList(
   joinLabel = "rom.join-session",
   streamLabel = "rom.stream",
 ) {
-  Object.assign(flags, overrides);
+  Object.assign(flags, defaultFlags, overrides);
+  openDownloadDirectory.mockReset();
   joinActionLabel = joinLabel;
   streamActionLabel = streamLabel;
   return mount(GameActionsList, {
@@ -97,6 +107,7 @@ function labels(wrapper: ReturnType<typeof mountList>) {
 describe("GameActionsList: permission gating", () => {
   it("offers the write and destructive actions to a user who holds them", () => {
     const wrapper = mountList({
+      canInstallLocally: false,
       canMatch: true,
       canRefresh: true,
       canEdit: true,
@@ -115,6 +126,7 @@ describe("GameActionsList: permission gating", () => {
 
   it("hides them (and their dividers) from a read-only user", () => {
     const wrapper = mountList({
+      canInstallLocally: false,
       canMatch: false,
       canRefresh: false,
       canEdit: false,
@@ -129,7 +141,7 @@ describe("GameActionsList: permission gating", () => {
     // Only the divider between the primary and per-user groups survives.
     expect(wrapper.findAll(".divider")).toHaveLength(1);
     // Read-only users keep the actions they can actually perform.
-    expect(shown).toContain("rom.install");
+    expect(shown).toContain("rom.download");
     expect(shown).toContain("rom.add-to-favorites");
   });
 
@@ -147,6 +159,33 @@ describe("GameActionsList: permission gating", () => {
 
     expect(shown).toContain("rom.download");
     expect(shown).not.toContain("rom.install");
+  });
+
+  it("hides Install when the game action row already offers it", () => {
+    const shown = labels(
+      mountList({ canInstallLocally: true, isLocalRomDownloaded: false }),
+    );
+
+    expect(shown).not.toContain("rom.install");
+  });
+
+  it("offers Reinstall and the downloaded folder when the file is local", async () => {
+    const wrapper = mountList({
+      canInstallLocally: true,
+      isLocalRomDownloaded: true,
+      canOpenDownloadDirectory: true,
+    });
+    const shown = labels(wrapper);
+
+    expect(shown).toContain("rom.reinstall");
+    expect(shown).not.toContain("rom.install");
+    expect(shown.indexOf("rom.open-folder-location")).toBe(
+      shown.indexOf("rom.reinstall") + 1,
+    );
+    await wrapper
+      .findAll(".item")
+      [shown.indexOf("rom.open-folder-location")]!.trigger("click");
+    expect(openDownloadDirectory).toHaveBeenCalledOnce();
   });
 
   it("keeps the metadata divider when only some metadata actions are held", () => {

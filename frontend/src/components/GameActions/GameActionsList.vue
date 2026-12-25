@@ -33,6 +33,7 @@ const hasPrimaryActions = computed(
     actions.canPlayStream.value ||
     actions.canJoinStream.value ||
     actions.canDownload.value ||
+    actions.canOpenDownloadDirectory.value ||
     actions.downloadFormats.value.length > 0 ||
     actions.canInstallOnDevice.value ||
     actions.canShareQR.value ||
@@ -72,14 +73,23 @@ function run(fn: () => void | Promise<void>) {
     @click="run(actions.joinStream)"
   />
   <RMenuItem
-    v-if="actions.canDownload.value"
+    v-if="
+      actions.canDownload.value &&
+      !(actions.canInstallLocally.value && !actions.isLocalRomDownloaded.value)
+    "
     :label="downloadActionLabel"
     icon="mdi-download"
     @click="run(actions.download)"
   />
   <RMenuItem
-    v-if="false"
+    v-if="actions.canOpenDownloadDirectory.value"
+    :label="t('rom.open-folder-location')"
+    icon="mdi-folder-open-outline"
+    @click="run(actions.openDownloadDirectory)"
+  />
+  <RMenuItem
     v-for="format in actions.downloadFormats.value"
+    v-if="false"
     :key="format"
     :label="t('rom.download-as', { format: format.toUpperCase() })"
     icon="mdi-file-download-outline"
