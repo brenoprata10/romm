@@ -16,7 +16,7 @@ export function useFieldLock(
   const { refetchRom } = useRomSync();
   const saving = ref(false);
 
-  const isLocked = () => toValue(rom).locked_fields.includes(field);
+  const isLocked = () => toValue(rom).locked_fields?.includes(field) ?? false;
 
   async function toggle() {
     if (saving.value) return;

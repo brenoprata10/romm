@@ -373,7 +373,10 @@ const coverSource = computed(() => {
         </h4>
         <RelatedGamesGrid title="" :items="ports" />
       </div>
-      <div v-if="hasSimilarGames" class="overview-tab__section">
+      <div
+        v-if="hasSimilarGames"
+        class="overview-tab__section overview-tab__section--cover-light"
+      >
         <div class="overview-tab__section-head">
           <h4 class="overview-tab__section-heading">
             <RIcon icon="mdi-shape-outline" size="14" />

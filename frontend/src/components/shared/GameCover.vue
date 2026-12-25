@@ -371,6 +371,13 @@ defineExpose({
   scale: 1;
 }
 
+/* Dense cover surfaces use an opacity-only reveal to limit GPU layers. */
+:global(.r-shell) .game-cover__img--reveal,
+:global(.overview-tab__section--cover-light) .game-cover__img--reveal {
+  filter: none;
+  scale: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Keep a gentle opacity fade, drop the blur/scale flourish. */
   .game-cover__img {

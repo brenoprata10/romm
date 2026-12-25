@@ -212,10 +212,12 @@ describe("OverviewTab similar games", () => {
   it("shows the section when recommendations are enabled", () => {
     showRecommendations.value = true;
 
+    const wrapper = mount({ similarRoms });
     expect(
-      mount({ similarRoms })
-        .findComponent({ name: "SimilarGamesGrid" })
-        .exists(),
+      wrapper.findComponent({ name: "SimilarGamesGrid" }).exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find(".overview-tab__section--cover-light").exists(),
     ).toBe(true);
   });
 

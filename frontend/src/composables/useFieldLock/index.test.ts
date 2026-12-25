@@ -55,6 +55,14 @@ describe("useFieldLock", () => {
     );
   });
 
+  it("treats a missing locked_fields list as unlocked", () => {
+    const rom = ref(detailedRomFixture({ id: 7 }));
+    delete (rom.value as { locked_fields?: unknown }).locked_fields;
+    const lock = useFieldLock(rom, "url_manual");
+
+    expect(lock.isLocked()).toBe(false);
+  });
+
   it("reports a failed save", async () => {
     setRomLocks.mockRejectedValue(new Error("boom"));
     const lock = useFieldLock(

@@ -34,6 +34,7 @@ import { type Component, computed, ref, useSlots } from "vue";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { useDelayedFlag } from "@/composables/useDelayedFlag";
 import { ROUNDED_MAP, TONE_MAP, solidFill } from "@/lib/style/tokenMaps";
+import { handleDesktopExternalLinkClick } from "@/services/desktopExternalLinks";
 import RTooltip from "../../structural/RTooltip/RTooltip.vue";
 import RIcon from "../RIcon/RIcon.vue";
 import RProgressCircular from "../RProgressCircular/RProgressCircular.vue";
@@ -250,6 +251,10 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Enter" || e.key === " ") spawnRipple();
 }
 
+function openExternalHref(e: MouseEvent) {
+  if (props.href) handleDesktopExternalLinkClick(e, props.href);
+}
+
 // Spinner size scales with the button: readable across the ladder.
 const spinnerSize = computed(() => {
   switch (props.size) {
@@ -291,6 +296,7 @@ const spinnerSize = computed(() => {
       '--r-button-color': resolvedColor,
       '--r-button-solid': resolvedColor && solidFill(resolvedColor),
     }"
+    @click="openExternalHref"
     @pointerdown="onPointerDown"
     @keydown="onKeyDown"
   >

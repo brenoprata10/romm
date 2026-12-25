@@ -8,6 +8,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { RIcon } from "@/lib";
+import { handleDesktopExternalLinkClick } from "@/services/desktopExternalLinks";
 
 defineOptions({ inheritAttrs: false });
 
@@ -31,6 +32,12 @@ const props = withDefaults(defineProps<Props>(), {
 
 const isLinked = computed(() => props.id !== null && props.id !== undefined);
 const isClickable = computed(() => isLinked.value && Boolean(props.href));
+
+function openExternalHref(event: MouseEvent) {
+  if (isClickable.value && props.href) {
+    handleDesktopExternalLinkClick(event, props.href);
+  }
+}
 </script>
 
 <template>
@@ -42,6 +49,7 @@ const isClickable = computed(() => isLinked.value && Boolean(props.href));
     :href="isClickable ? href : undefined"
     :target="isClickable ? '_blank' : undefined"
     :rel="isClickable ? 'noopener' : undefined"
+    @click="openExternalHref"
   >
     <div class="provider-card__head">
       <img
