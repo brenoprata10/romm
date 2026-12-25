@@ -508,6 +508,21 @@ html.r-reduced-motion {
     transform: translateY(0) scale(1);
   }
 }
+
+.r-home .r-card-fade {
+  animation-name: r-home-card-fade;
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+@keyframes r-home-card-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* No pop/rise: just a quick, flat fade. */
   .r-card-fade {

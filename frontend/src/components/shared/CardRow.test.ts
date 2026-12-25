@@ -17,10 +17,43 @@ function overflow(el: Element, scrollWidth: number) {
 
 describe("CardRow overflow", () => {
   let ro: ReturnType<typeof stubResizeObserver>;
+  let intersectionObservers: Array<{
+    callback: IntersectionObserverCallback;
+    disconnect: ReturnType<typeof vi.fn>;
+    observe: ReturnType<typeof vi.fn>;
+  }>;
 
   beforeEach(() => {
     ro = stubResizeObserver();
     vi.stubGlobal("requestAnimationFrame", () => 0);
+    intersectionObservers = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        readonly root = null;
+        readonly rootMargin = "";
+        readonly thresholds: number[] = [];
+        readonly disconnect = vi.fn();
+        readonly observe = vi.fn();
+        readonly unobserve = vi.fn();
+        readonly callback: IntersectionObserverCallback;
+
+        constructor(callback: IntersectionObserverCallback) {
+          this.callback = callback;
+          intersectionObservers.push(this);
+        }
+
+        takeRecords() {
+          return [];
+        }
+      },
+    );
+    Object.defineProperty(window, "IntersectionObserver", {
+      configurable: true,
+      value: (globalThis as typeof globalThis & {
+        IntersectionObserver: unknown;
+      }).IntersectionObserver,
+    });
   });
 
   function render() {
@@ -79,5 +112,35 @@ describe("CardRow overflow", () => {
     wrapper.unmount();
 
     expect(ro.isObserved(track)).toBe(false);
+  });
+
+  it("mounts deferred row contents when the row approaches the viewport", async () => {
+    const wrapper = mount(CardRow, {
+      props: { title: "Deferred", deferUntilNearViewport: true },
+      slots: { default: '<div class="card">Card</div>' },
+      attachTo: document.body,
+      global: { stubs: { RTag: true } },
+    });
+    await nextTick();
+    const observer = intersectionObservers[0];
+
+    expect(wrapper.find(".card").exists()).toBe(false);
+    expect(wrapper.get(".card-row__track").attributes("aria-busy")).toBe(
+      "true",
+    );
+    expect(observer).toBeDefined();
+
+    observer!.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    await nextTick();
+
+    expect(wrapper.find(".card").exists()).toBe(true);
+    expect(wrapper.get(".card-row__track").attributes("aria-busy")).toBe(
+      "false",
+    );
+    wrapper.unmount();
+    expect(observer!.disconnect).toHaveBeenCalledOnce();
   });
 });

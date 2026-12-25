@@ -11,7 +11,11 @@
 // The icon slot sizes to its content: whatever size the caller's inner
 // RIcon renders at drives the layout, and the title always stays
 // vertically centred with it (flex align-items:center on the head).
-import { useMutationObserver, useResizeObserver } from "@vueuse/core";
+import {
+  useIntersectionObserver,
+  useMutationObserver,
+  useResizeObserver,
+} from "@vueuse/core";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { RButton, RTag } from "@/lib";
@@ -23,6 +27,8 @@ const { t } = useI18n();
 interface Props {
   title?: string | undefined;
   count?: number | string | undefined;
+  /** Mount row contents only when this row approaches the viewport. */
+  deferUntilNearViewport?: boolean;
   /** Horizontal gap between children in the scroll track. */
   gap?: string;
   /** Title font size: defaults to 14.5px. Accepts any CSS length. */
@@ -42,6 +48,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   title: undefined,
   count: undefined,
+  deferUntilNearViewport: false,
   gap: "12px",
   titleSize: "14.5px",
   titleWeight: "semibold",
@@ -69,8 +76,23 @@ const resolvedTitleWeight = computed(() =>
 );
 
 const scrollEl = ref<HTMLElement | null>(null);
+const sectionEl = ref<HTMLElement | null>(null);
+const contentVisible = ref(!props.deferUntilNearViewport);
 const canLeft = ref(false);
 const canRight = ref(false);
+
+if (props.deferUntilNearViewport) {
+  const visibilityObserver = useIntersectionObserver(
+    sectionEl,
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      contentVisible.value = true;
+      visibilityObserver.stop();
+    },
+    { rootMargin: "400px 0px" },
+  );
+  if (!visibilityObserver.isSupported.value) contentVisible.value = true;
+}
 
 function updateScroll() {
   const el = scrollEl.value;
@@ -113,7 +135,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="card-row">
+  <section ref="sectionEl" class="card-row">
     <header
       v-if="title || $slots.icon || $slots.title"
       class="card-row__head"
@@ -157,10 +179,12 @@ onMounted(() => {
       <div
         ref="scrollEl"
         class="card-row__track r-scroll-hidden"
+        :class="{ 'card-row__track--deferred': !contentVisible }"
+        :aria-busy="!contentVisible"
         :style="{ gap }"
         @scroll="updateScroll"
       >
-        <slot />
+        <slot v-if="contentVisible" />
       </div>
     </div>
   </section>
@@ -210,6 +234,9 @@ onMounted(() => {
   overflow-x: auto;
   overflow-y: visible;
   scroll-behavior: smooth;
+}
+.card-row__track--deferred {
+  min-height: calc(var(--r-card-art-h, 213px) + 40px);
 }
 
 /* Vertically centred, anchored to the row edges. The RButton surface gets

@@ -365,6 +365,12 @@ defineExpose({
   scale: 1.05;
 }
 
+/* Home loads many covers together, so keep its reveal to opacity only. */
+:global(.r-home) .game-cover__img--reveal {
+  filter: none;
+  scale: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Keep a gentle opacity fade, drop the blur/scale flourish. */
   .game-cover__img {
