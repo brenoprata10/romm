@@ -98,6 +98,8 @@ interface Props {
    *  surfaces (edit-dialog cover preview) where the card isn't an
    *  affordance. Only meaningful in `static` mode. */
   noHover?: boolean;
+  /** Keep an interactive card still while retaining its hover controls. */
+  noHoverLift?: boolean;
   /** Toggle the label below the cover. Defaults true to match the
    *  gallery experience. */
   showTitle?: boolean;
@@ -139,6 +141,7 @@ const props = withDefaults(defineProps<Props>(), {
   static: false,
   decorative: false,
   noHover: false,
+  noHoverLift: false,
   showTitle: true,
   coverSrc: undefined,
   coverPip: false,
@@ -379,6 +382,7 @@ function onCardKeydown(e: KeyboardEvent) {
         'r-gc--focused': focused,
         'r-gc--static': static || decorative,
         'r-gc--no-hover': noHover || decorative,
+        'r-gc--no-lift': noHoverLift,
         'r-gc--selected': isSelected,
         'r-gc--checkbox-on': checkboxAlwaysOn,
         'r-gc--has-platform-icon': !static && !decorative && showPlatformIcon,
@@ -738,6 +742,15 @@ html:not([data-input="pad"]) .r-gc:hover .r-gc__art,
 .r-gc:has(.sibling-badge--pinned) .r-gc__art {
   transform: scale(1.05);
   box-shadow: var(--r-elev-3);
+}
+
+html:not([data-input="pad"]) .r-gc--no-lift:hover .r-gc__art,
+.r-gc--no-lift:focus-visible .r-gc__art,
+.r-gc--no-lift.r-gc--focused .r-gc__art,
+.r-gc--no-lift:has(.r-game-btn--pinned) .r-gc__art,
+.r-gc--no-lift:has(.sibling-badge--pinned) .r-gc__art {
+  transform: none;
+  box-shadow: none;
 }
 
 /* `noHover` suppresses the scale + shadow for purely-decorative
