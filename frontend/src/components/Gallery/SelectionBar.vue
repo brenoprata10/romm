@@ -365,256 +365,258 @@ function clear() {
 </script>
 
 <template>
-  <div
-    ref="barEl"
-    class="selection-bar"
-    :class="{ 'selection-bar--visible': selection.enabled }"
-    :inert="!selection.enabled"
-  >
-    <!-- One stroke around bar, hill and fillets, since three boxes cannot
-         share a border without seams where their edges meet. -->
-    <svg
-      v-if="outline"
-      class="selection-bar__outline"
-      :style="{ top: `${-outline.rise}px`, height: `${outline.height}px` }"
-      :viewBox="`0 0 ${outline.width} ${outline.height}`"
-      :width="outline.width"
-      :height="outline.height"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path :d="outline.d" />
-    </svg>
-    <!-- Count: a notch rising from the bar's top edge, centred. Its lower
-         half hides behind the bar, so the two read as one surface. -->
-    <!-- Named, not a live region: the digits change once per animation frame
-         while the count rolls, and a status role would read out every one. -->
+  <Teleport to="body">
     <div
-      ref="notchEl"
-      class="selection-bar__notch"
-      :style="notchStyle"
-      role="img"
-      :aria-label="t('gallery.selection-n-selected', { n: selection.count })"
+      ref="barEl"
+      class="selection-bar"
+      :class="{ 'selection-bar--visible': selection.enabled }"
+      :inert="!selection.enabled"
     >
-      <span class="selection-bar__notch-count">{{ rollingCount }}</span>
-    </div>
+      <!-- One stroke around bar, hill and fillets, since three boxes cannot
+           share a border without seams where their edges meet. -->
+      <svg
+        v-if="outline"
+        class="selection-bar__outline"
+        :style="{ top: `${-outline.rise}px`, height: `${outline.height}px` }"
+        :viewBox="`0 0 ${outline.width} ${outline.height}`"
+        :width="outline.width"
+        :height="outline.height"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path :d="outline.d" />
+      </svg>
+      <!-- Count: a notch rising from the bar's top edge, centred. Its lower
+           half hides behind the bar, so the two read as one surface. -->
+      <!-- Named, not a live region: the digits change once per animation frame
+           while the count rolls, and a status role would read out every one. -->
+      <div
+        ref="notchEl"
+        class="selection-bar__notch"
+        :style="notchStyle"
+        role="img"
+        :aria-label="t('gallery.selection-n-selected', { n: selection.count })"
+      >
+        <span class="selection-bar__notch-count">{{ rollingCount }}</span>
+      </div>
 
-    <RToolbar
-      density="compact"
-      rounded="full"
-      flat
-      class="selection-bar__panel"
-    >
-      <template #prepend>
-        <!-- Extends the selection to the whole filtered result; the
-             sole grid-mode affordance (list mode has the header checkbox). -->
-        <RTooltip :text="selectAllLabel">
+      <RToolbar
+        density="compact"
+        rounded="full"
+        flat
+        class="selection-bar__panel"
+      >
+        <template #prepend>
+          <!-- Extends the selection to the whole filtered result; the
+               sole grid-mode affordance (list mode has the header checkbox). -->
+          <RTooltip :text="selectAllLabel">
+            <template #activator="{ props: tipProps }">
+              <RButton
+                v-bind="tipProps"
+                icon="mdi-select-all"
+                variant="text"
+                :loading="selectingAll"
+                :disabled="allSelected"
+                :aria-label="selectAllLabel"
+                @click="selectAll"
+              />
+            </template>
+          </RTooltip>
+        </template>
+
+        <RDivider vertical class="selection-bar__divider" />
+
+        <!-- Default slot: action buttons. Order mirrors the v1 FAB:
+             download → favourite → collections → refresh → delete.
+             Every button is wrapped in RTooltip so the user gets a
+             consistent hover hint and gamepad users see the label,
+             the v2 visual vocabulary for icon-only buttons. -->
+        <RTooltip
+          v-if="canDownload && !hideDownload"
+          :text="t('gallery.selection-download')"
+        >
           <template #activator="{ props: tipProps }">
             <RButton
               v-bind="tipProps"
-              icon="mdi-select-all"
+              icon="mdi-download"
               variant="text"
-              :loading="selectingAll"
-              :disabled="allSelected"
-              :aria-label="selectAllLabel"
-              @click="selectAll"
+              :aria-label="t('gallery.selection-download')"
+              @click="bulkDownload"
             />
           </template>
         </RTooltip>
-      </template>
 
-      <RDivider vertical class="selection-bar__divider" />
-
-      <!-- Default slot: action buttons. Order mirrors the v1 FAB:
-           download → favourite → collections → refresh → delete.
-           Every button is wrapped in RTooltip so the user gets a
-           consistent hover hint and gamepad users see the label,
-           the v2 visual vocabulary for icon-only buttons. -->
-      <RTooltip
-        v-if="canDownload && !hideDownload"
-        :text="t('gallery.selection-download')"
-      >
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            icon="mdi-download"
-            variant="text"
-            :aria-label="t('gallery.selection-download')"
-            @click="bulkDownload"
-          />
-        </template>
-      </RTooltip>
-
-      <RTooltip :text="favoriteLabel">
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            :icon="favoriteIcon"
-            variant="text"
-            :color="allFavorited ? 'primary' : undefined"
-            :aria-label="favoriteLabel"
-            @click="bulkFavorite"
-          />
-        </template>
-      </RTooltip>
-
-      <!-- Set status: opens a picker that toggles one play-status across
-           the whole selection. Mirrors the per-ROM status menu
-           (GameActionButton) and the favourite button's all-or-nothing
-           model: a row reads active only when every selected ROM already
-           has it; clicking flips it on (if any is missing it) or off (if
-           all have it). Stays open on click so the active marks update
-           live. Opens upward (location="top") to clear the bottom-
-           anchored bar. -->
-      <RMenu
-        location="top"
-        :offset="8"
-        width="240px"
-        :close-on-content-click="false"
-      >
-        <template #activator="{ props: activatorProps }">
-          <RButton
-            v-bind="activatorProps"
-            icon="mdi-list-status"
-            variant="text"
-            :tooltip="t('gallery.selection-status')"
-            :aria-label="t('gallery.selection-status')"
-          />
-        </template>
-        <!-- Enum statuses: single play-status per ROM. Active row tints
-             brand when all selected share it. -->
-        <RMenuItem
-          v-for="key in ENUM_KEYS"
-          :key="key"
-          :icon="STATUS_ICONS[key]"
-          :variant="enumAllActive[key] ? 'active' : 'default'"
-          :disabled="applyingStatus"
-          @click="toggleEnumStatus(key)"
-        >
-          {{ t(romStatusMap[key].i18nKey) }}
-        </RMenuItem>
-
-        <RDivider />
-
-        <!-- Play-status flags: independent toggles. Active rows tint
-             brand and show a trailing check when every selected ROM has
-             the flag set. -->
-        <RMenuItem
-          v-for="key in PLAY_FLAG_KEYS"
-          :key="key"
-          :icon="STATUS_ICONS[key]"
-          :text-color="flagAllActive[key] ? 'brand-primary' : undefined"
-          :icon-color="flagAllActive[key] ? 'brand-primary' : undefined"
-          :disabled="applyingStatus"
-          @click="toggleFlagStatus(key)"
-        >
-          {{ t(romStatusMap[key].i18nKey) }}
-          <template v-if="flagAllActive[key]" #append>
-            <RIcon icon="mdi-check" size="x-small" color="primary" />
+        <RTooltip :text="favoriteLabel">
+          <template #activator="{ props: tipProps }">
+            <RButton
+              v-bind="tipProps"
+              :icon="favoriteIcon"
+              variant="text"
+              :color="allFavorited ? 'primary' : undefined"
+              :aria-label="favoriteLabel"
+              @click="bulkFavorite"
+            />
           </template>
-        </RMenuItem>
+        </RTooltip>
 
-        <RDivider />
-
-        <!-- Visibility flag: distinct category (library visibility,
-             not play state) so it lives in its own section. -->
-        <RMenuItem
-          v-for="key in VISIBILITY_FLAG_KEYS"
-          :key="key"
-          :icon="STATUS_ICONS[key]"
-          :text-color="flagAllActive[key] ? 'brand-primary' : undefined"
-          :icon-color="flagAllActive[key] ? 'brand-primary' : undefined"
-          :disabled="applyingStatus"
-          @click="toggleFlagStatus(key)"
+        <!-- Set status: opens a picker that toggles one play-status across
+             the whole selection. Mirrors the per-ROM status menu
+             (GameActionButton) and the favourite button's all-or-nothing
+             model: a row reads active only when every selected ROM already
+             has it; clicking flips it on (if any is missing it) or off (if
+             all have it). Stays open on click so the active marks update
+             live. Opens upward (location="top") to clear the bottom-
+             anchored bar. -->
+        <RMenu
+          location="top"
+          :offset="8"
+          width="240px"
+          :close-on-content-click="false"
         >
-          {{ t(romStatusMap[key].i18nKey) }}
-          <template v-if="flagAllActive[key]" #append>
-            <RIcon icon="mdi-check" size="x-small" color="primary" />
+          <template #activator="{ props: activatorProps }">
+            <RButton
+              v-bind="activatorProps"
+              icon="mdi-list-status"
+              variant="text"
+              :tooltip="t('gallery.selection-status')"
+              :aria-label="t('gallery.selection-status')"
+            />
           </template>
-        </RMenuItem>
-
-        <template v-if="hasAnyStatus">
-          <RDivider />
+          <!-- Enum statuses: single play-status per ROM. Active row tints
+               brand when all selected share it. -->
           <RMenuItem
-            icon="mdi-close-circle-outline"
-            variant="danger"
+            v-for="key in ENUM_KEYS"
+            :key="key"
+            :icon="STATUS_ICONS[key]"
+            :variant="enumAllActive[key] ? 'active' : 'default'"
             :disabled="applyingStatus"
-            @click="clearStatus"
+            @click="toggleEnumStatus(key)"
           >
-            {{ t("rom.clear-all") }}
+            {{ t(romStatusMap[key].i18nKey) }}
           </RMenuItem>
-        </template>
-      </RMenu>
 
-      <RTooltip :text="t('gallery.selection-collections')">
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            icon="mdi-bookmark-outline"
-            variant="text"
-            :aria-label="t('gallery.selection-collections')"
-            @click="manageCollections"
-          />
-        </template>
-      </RTooltip>
+          <RDivider />
 
-      <RTooltip
-        v-if="canRefresh"
-        :text="t('gallery.selection-refresh-metadata')"
-      >
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            icon="mdi-refresh"
-            variant="text"
-            :aria-label="t('gallery.selection-refresh-metadata')"
-            @click="bulkRefresh"
-          />
-        </template>
-      </RTooltip>
+          <!-- Play-status flags: independent toggles. Active rows tint
+               brand and show a trailing check when every selected ROM has
+               the flag set. -->
+          <RMenuItem
+            v-for="key in PLAY_FLAG_KEYS"
+            :key="key"
+            :icon="STATUS_ICONS[key]"
+            :text-color="flagAllActive[key] ? 'brand-primary' : undefined"
+            :icon-color="flagAllActive[key] ? 'brand-primary' : undefined"
+            :disabled="applyingStatus"
+            @click="toggleFlagStatus(key)"
+          >
+            {{ t(romStatusMap[key].i18nKey) }}
+            <template v-if="flagAllActive[key]" #append>
+              <RIcon icon="mdi-check" size="x-small" color="primary" />
+            </template>
+          </RMenuItem>
 
-      <RTooltip v-if="canEditRom" :text="t('rom.lock-fields')">
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            icon="mdi-lock-outline"
-            variant="text"
-            :aria-label="t('rom.lock-fields')"
-            @click="bulkLock"
-          />
-        </template>
-      </RTooltip>
+          <RDivider />
 
-      <RTooltip v-if="canDelete" :text="t('gallery.selection-delete')">
-        <template #activator="{ props: tipProps }">
-          <RButton
-            v-bind="tipProps"
-            icon="mdi-delete-outline"
-            variant="text"
-            color="danger"
-            :aria-label="t('gallery.selection-delete')"
-            @click="bulkDelete"
-          />
-        </template>
-      </RTooltip>
+          <!-- Visibility flag: distinct category (library visibility,
+               not play state) so it lives in its own section. -->
+          <RMenuItem
+            v-for="key in VISIBILITY_FLAG_KEYS"
+            :key="key"
+            :icon="STATUS_ICONS[key]"
+            :text-color="flagAllActive[key] ? 'brand-primary' : undefined"
+            :icon-color="flagAllActive[key] ? 'brand-primary' : undefined"
+            :disabled="applyingStatus"
+            @click="toggleFlagStatus(key)"
+          >
+            {{ t(romStatusMap[key].i18nKey) }}
+            <template v-if="flagAllActive[key]" #append>
+              <RIcon icon="mdi-check" size="x-small" color="primary" />
+            </template>
+          </RMenuItem>
 
-      <!-- Append region: clear button, floats to the right edge via
-           RToolbar's built-in spacer. -->
-      <template #append>
-        <RTooltip :text="t('gallery.selection-clear')">
+          <template v-if="hasAnyStatus">
+            <RDivider />
+            <RMenuItem
+              icon="mdi-close-circle-outline"
+              variant="danger"
+              :disabled="applyingStatus"
+              @click="clearStatus"
+            >
+              {{ t("rom.clear-all") }}
+            </RMenuItem>
+          </template>
+        </RMenu>
+
+        <RTooltip :text="t('gallery.selection-collections')">
           <template #activator="{ props: tipProps }">
             <RButton
               v-bind="tipProps"
-              icon="mdi-close"
+              icon="mdi-bookmark-outline"
               variant="text"
-              :aria-label="t('gallery.selection-clear')"
-              @click="clear"
+              :aria-label="t('gallery.selection-collections')"
+              @click="manageCollections"
             />
           </template>
         </RTooltip>
-      </template>
-    </RToolbar>
-  </div>
+
+        <RTooltip
+          v-if="canRefresh"
+          :text="t('gallery.selection-refresh-metadata')"
+        >
+          <template #activator="{ props: tipProps }">
+            <RButton
+              v-bind="tipProps"
+              icon="mdi-refresh"
+              variant="text"
+              :aria-label="t('gallery.selection-refresh-metadata')"
+              @click="bulkRefresh"
+            />
+          </template>
+        </RTooltip>
+
+        <RTooltip v-if="canEditRom" :text="t('rom.lock-fields')">
+          <template #activator="{ props: tipProps }">
+            <RButton
+              v-bind="tipProps"
+              icon="mdi-lock-outline"
+              variant="text"
+              :aria-label="t('rom.lock-fields')"
+              @click="bulkLock"
+            />
+          </template>
+        </RTooltip>
+
+        <RTooltip v-if="canDelete" :text="t('gallery.selection-delete')">
+          <template #activator="{ props: tipProps }">
+            <RButton
+              v-bind="tipProps"
+              icon="mdi-delete-outline"
+              variant="text"
+              color="danger"
+              :aria-label="t('gallery.selection-delete')"
+              @click="bulkDelete"
+            />
+          </template>
+        </RTooltip>
+
+        <!-- Append region: clear button, floats to the right edge via
+             RToolbar's built-in spacer. -->
+        <template #append>
+          <RTooltip :text="t('gallery.selection-clear')">
+            <template #activator="{ props: tipProps }">
+              <RButton
+                v-bind="tipProps"
+                icon="mdi-close"
+                variant="text"
+                :aria-label="t('gallery.selection-clear')"
+                @click="clear"
+              />
+            </template>
+          </RTooltip>
+        </template>
+      </RToolbar>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>

@@ -138,6 +138,7 @@ function mountBar(
     props,
     global: {
       stubs: {
+        teleport: true,
         RToolbar: {
           template:
             "<div><slot name='prepend' /><slot /><slot name='append' /></div>",
@@ -388,6 +389,17 @@ describe("SelectionBar download", () => {
 });
 
 describe("SelectionBar select all", () => {
+  it("renders the fixed action bar directly under the document body", async () => {
+    select(rom(1));
+    const wrapper = mountBar({}, { teleport: false });
+    await nextTick();
+
+    const bar = document.body.querySelector(".selection-bar");
+    expect(bar?.parentElement).toBe(document.body);
+
+    wrapper.unmount();
+  });
+
   it("triggers the whole-result select-all", async () => {
     select(rom(1));
     const wrapper = mountBar();
@@ -454,25 +466,22 @@ describe("SelectionBar outline", () => {
 
   it("draws the outline from the bar's and notch's measured sizes", async () => {
     const observer = stubResizeObserver();
-    const wrapper = mountBar();
+    const wrapper = mountBar({}, { teleport: false });
     await flushPromises();
     expect(wrapper.find(".selection-bar__outline").exists()).toBe(false);
 
     // Padding makes each border box bigger than its content box; the outline
     // has to trace the border box.
-    observer.resize(wrapper.get(".selection-bar").element, 580, 40, {
-      width: 600,
-      height: 48,
-    });
-    observer.resize(wrapper.get(".selection-bar__notch").element, 48, 32, {
-      width: 64,
-      height: 40,
-    });
+    const bar = document.body.querySelector(".selection-bar")!;
+    const notch = document.body.querySelector(".selection-bar__notch")!;
+    observer.resize(bar, 580, 40, { width: 600, height: 48 });
+    observer.resize(notch, 48, 32, { width: 64, height: 40 });
     await nextTick();
 
     const expected = selectionBarOutline({ w: 600, h: 48 }, { w: 64, h: 40 });
-    const svg = wrapper.get(".selection-bar__outline");
-    expect(svg.attributes("width")).toBe(String(expected?.width));
-    expect(svg.get("path").attributes("d")).toBe(expected?.d);
+    const svg = document.body.querySelector(".selection-bar__outline")!;
+    expect(svg.getAttribute("width")).toBe(String(expected?.width));
+    expect(svg.querySelector("path")?.getAttribute("d")).toBe(expected?.d);
+    wrapper.unmount();
   });
 });
