@@ -20,9 +20,8 @@
 //   * manage collections: re-uses the existing
 //     `ManageCollectionsDialog` (already accepts SimpleRom[]) via
 //     the `showManageCollectionsDialog` emitter event.
-//   * download: a single selected ROM downloads directly (like the
-//     per-rom `useGameActions.download`); multi-selections go through
-//     the bulk endpoint so the server bundles them into one zip.
+//   * download: Rommate queues selected ROMs natively; browser
+//     downloads keep the direct single-ROM and bulk ZIP paths.
 //     `hideDownload` drops the action for hosts whose rows have no
 //     file to serve (the Missing games tab).
 //   * refresh metadata: emits `showRefreshMetadataDialog` for each
@@ -59,9 +58,11 @@ import {
 } from "@/lib";
 import collectionApi from "@/services/api/collection";
 import romApi from "@/services/api/rom";
+import { isRommateDesktop } from "@/services/desktopServer";
 import storeCollections from "@/stores/collections";
 import storeGalleryRoms from "@/stores/galleryRoms";
 import storeGallerySelection from "@/stores/gallerySelection";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import type { Events } from "@/types/emitter";
 import { romStatusMap } from "@/utils";
 import {
@@ -98,6 +99,7 @@ const selection = storeGallerySelection();
 const rollingCount = useAnimatedNumber(() => selection.count);
 const collectionsStore = storeCollections();
 const galleryRomsStore = storeGalleryRoms();
+const nativeDownloads = useNativeDownloadsStore();
 const { ensureFavoriteCollection } = useFavoriteToggle();
 const { syncCachedRom, removeCachedRoms, refreshAfterUserStateChange } =
   useRomSync();
@@ -301,6 +303,13 @@ function manageCollections() {
 function bulkDownload() {
   const roms = selection.roms;
   if (roms.length === 0) return;
+  if (isRommateDesktop()) {
+    void nativeDownloads.downloadRoms(roms).catch(() => {
+      snackbar.error(t("common.unknown-error"));
+    });
+    snackbar.info(t("gallery.selection-download-many", { n: roms.length }));
+    return;
+  }
   if (roms.length === 1) {
     void romApi.downloadRom({ rom: roms[0]! });
     return;

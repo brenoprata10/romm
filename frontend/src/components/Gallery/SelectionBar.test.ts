@@ -18,7 +18,9 @@ const {
   createCollection,
   bulkDownloadRoms,
   downloadRom,
+  downloadRomsNative,
   getCollections,
+  isDesktop,
   removeRomsFromCollection,
   selectAll,
   snackbarError,
@@ -30,7 +32,9 @@ const {
   bulkDownloadRoms: vi.fn(),
   createCollection: vi.fn(),
   downloadRom: vi.fn(),
+  downloadRomsNative: vi.fn(),
   getCollections: vi.fn(),
+  isDesktop: { value: false },
   removeRomsFromCollection: vi.fn(),
   selectAll: vi.fn(),
   snackbarError: vi.fn(),
@@ -81,6 +85,15 @@ vi.mock("@/services/api/rom", async (importOriginal) => {
     },
   };
 });
+
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  isRommateDesktop: () => isDesktop.value,
+}));
+
+vi.mock("@/stores/nativeDownloads", () => ({
+  useNativeDownloadsStore: () => ({ downloadRoms: downloadRomsNative }),
+}));
 
 vi.mock("@/composables/useSnackbar", () => ({
   useSnackbar: () => ({
@@ -299,8 +312,10 @@ describe("SelectionBar bulk favorite", () => {
 
 describe("SelectionBar download", () => {
   beforeEach(() => {
+    isDesktop.value = false;
     bulkDownloadRoms.mockReset();
     downloadRom.mockReset();
+    downloadRomsNative.mockReset().mockResolvedValue(undefined);
     snackbarInfo.mockReset();
     snackbarError.mockReset();
   });
@@ -334,6 +349,25 @@ describe("SelectionBar download", () => {
       .trigger("click");
 
     expect(bulkDownloadRoms).toHaveBeenCalledWith({ romIDs: [1, 2] });
+    expect(snackbarInfo).toHaveBeenCalledWith(
+      'gallery.selection-download-many:{"n":2}',
+    );
+  });
+
+  it("queues selected ROMs natively in Rommate", async () => {
+    isDesktop.value = true;
+    const selected = [rom(1), rom(2)];
+    select(...selected);
+    const wrapper = mountBar();
+
+    await wrapper
+      .get('[aria-label="gallery.selection-download"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(downloadRomsNative).toHaveBeenCalledWith(selected);
+    expect(bulkDownloadRoms).not.toHaveBeenCalled();
+    expect(downloadRom).not.toHaveBeenCalled();
     expect(snackbarInfo).toHaveBeenCalledWith(
       'gallery.selection-download-many:{"n":2}',
     );
