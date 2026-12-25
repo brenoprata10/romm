@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
+import { dropSupersededSkip, isTransitionSkipped } from "@/plugins/transition";
 import storeGallerySelection from "@/stores/gallerySelection";
 import type { SimpleRom } from "@/stores/roms";
 import { romFixture } from "@/utils/rom.fixtures";
@@ -17,7 +18,7 @@ function makeRouter(): Router {
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: { template: "<div />" } },
-      { path: "/rom/:id", component: { template: "<div />" } },
+      { path: "/rom/:id", name: "rom", component: { template: "<div />" } },
     ],
   });
 }
@@ -41,6 +42,17 @@ describe("GameCard selection", () => {
 
     expect(router.currentRoute.value.fullPath).toBe("/rom/1");
     expect(storeGallerySelection().ids).toEqual([]);
+  });
+
+  it("skips view transitions when opening game details", async () => {
+    const router = makeRouter();
+    const wrapper = await mountCard(1, router);
+
+    await wrapper.find(".r-gc").trigger("click");
+    await flushPromises();
+
+    expect(isTransitionSkipped({ fullPath: "/rom/1" })).toBe(true);
+    dropSupersededSkip({ fullPath: "/" });
   });
 
   it("toggles instead of navigating once the gallery is in selection mode", async () => {

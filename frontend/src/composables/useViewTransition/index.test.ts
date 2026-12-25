@@ -42,6 +42,11 @@ function routerWithBackMorph() {
         name: "platform",
         component: { render: () => null },
       },
+      {
+        path: "/collection/:collection",
+        name: "collection",
+        component: { render: () => null },
+      },
       { path: "/rom/:rom", name: "rom", component: { render: () => null } },
     ],
   });
@@ -122,7 +127,20 @@ describe("installBackMorph", () => {
       const router = routerWithBackMorph();
 
       await router.push("/platform/2");
-      await router.push("/rom/18");
+      await router.push("/collection/18");
     });
+  });
+
+  it("skips transitions when entering or leaving game details", async () => {
+    const finished = stubStartViewTransition(Promise.resolve());
+    const router = routerWithBackMorph();
+
+    await router.push("/platform/2");
+    await router.push("/rom/18");
+    await router.push("/platform/2");
+    await flushPromises();
+
+    expect(document.startViewTransition).not.toHaveBeenCalled();
+    await finished;
   });
 });

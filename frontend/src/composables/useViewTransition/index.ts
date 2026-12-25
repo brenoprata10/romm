@@ -169,7 +169,14 @@ function morphNameForRoute(route: RouteLocationNormalized): string | null {
 // don't fight over `document.startViewTransition`.
 export function installBackMorph(router: Router): () => void {
   const removeGuard = router.beforeResolve(async (to, from) => {
-    if (forwardTransitionActive || isTransitionSkipped(to)) return true;
+    if (
+      forwardTransitionActive ||
+      isTransitionSkipped(to) ||
+      to.name === ROUTES.ROM ||
+      from.name === ROUTES.ROM
+    ) {
+      return true;
+    }
     if (!isSupported() || useReducedMotion().enabled.value) return true;
     // No morph between two views of the same kind (e.g. /platform/A →
     // /platform/B): that would compete with the in-route transition

@@ -533,7 +533,14 @@ router.beforeResolve(async (to, from) => {
   // snapshot every `view-transition-name` element (like the details cover)
   // into the browser's top layer for the crossfade, briefly floating it over
   // the fixed navbar. Skip them: matching `scrollBehavior` above.
-  if (to.path === from.path || isTransitionSkipped(to)) return;
+  if (
+    to.path === from.path ||
+    isTransitionSkipped(to) ||
+    to.name === ROUTES.ROM ||
+    from.name === ROUTES.ROM
+  ) {
+    return;
+  }
   const viewTransition = startViewTransition();
   await viewTransition.captured;
 });

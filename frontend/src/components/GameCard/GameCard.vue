@@ -55,6 +55,8 @@ import { useViewTransition } from "@/composables/useViewTransition";
 import RCheckbox from "@/lib/forms/RCheckbox/RCheckbox.vue";
 import RButton from "@/lib/primitives/RButton/RButton.vue";
 import RTooltip from "@/lib/structural/RTooltip/RTooltip.vue";
+import { ROUTES } from "@/plugins/routeNames";
+import { skipTransitionTo } from "@/plugins/transition";
 import storeGallerySelection from "@/stores/gallerySelection";
 import type { SimpleRom } from "@/stores/roms";
 
@@ -325,8 +327,14 @@ function onCardClick(e: MouseEvent) {
   const el = coverRef.value?.el();
   if (!el) return;
   e.preventDefault();
+  const target = router.resolve(href.value);
+  if (target.name === ROUTES.ROM) {
+    skipTransitionTo(target.fullPath);
+    void router.push(target);
+    return;
+  }
   morphTransition({ el, name: `rom-cover-${props.rom.id}` }, async () => {
-    await router.push(href.value);
+    await router.push(target);
   });
 }
 

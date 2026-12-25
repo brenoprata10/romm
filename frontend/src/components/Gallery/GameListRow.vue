@@ -9,9 +9,7 @@
 //     `LIST_COLUMNS` so the column widths and shape stay in sync with
 //     the bootstrap-phase `GameListSkeletonRow`.
 //
-//   * Click → game-details navigation. Cover-thumb view transition mirrors
-//     `GameCard`'s morph so navigating from list / grid into the detail
-//     page lands on the same visual anchor.
+//   * Click → game-details navigation without a view transition.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -24,7 +22,6 @@ import { useBackgroundArtPreview } from "@/composables/useBackgroundArt";
 import { useBreakpoint } from "@/composables/useBreakpoint";
 import { useGallerySelectionInput } from "@/composables/useGallerySelectionInput";
 import { useStaggeredEntrance } from "@/composables/useStaggeredEntrance";
-import { useViewTransition } from "@/composables/useViewTransition";
 import { toWebpUrl } from "@/composables/useWebpSupport";
 import {
   RCheckbox,
@@ -34,6 +31,7 @@ import {
   RSkeletonBlock,
   RTooltip,
 } from "@/lib";
+import { skipTransitionTo } from "@/plugins/transition";
 import storeCollections from "@/stores/collections";
 import storeGalleryRoms, { type SimpleRom } from "@/stores/galleryRoms";
 import storeGallerySelection from "@/stores/gallerySelection";
@@ -108,7 +106,6 @@ const selection = storeGallerySelection();
 const selectionInput = useGallerySelectionInput();
 const platformsStore = storePlatforms();
 const collectionsStore = storeCollections();
-const { morphTransition } = useViewTransition();
 const bgArt = useBackgroundArtPreview();
 const { locale, t } = useI18n();
 
@@ -278,21 +275,10 @@ function lengthValue(item: SimpleRom): string {
   );
 }
 
-function navigateTo(item: SimpleRom, currentTarget: HTMLElement | null) {
-  const navigate = async () => {
-    await router.push(`/rom/${item.id}`);
-  };
-  // The thumb is the `<GameCard decorative>`'s inner art element:
-  // querying `.r-gc__art` reaches it through the GameCard wrapper.
-  // GameCard's own `morphStyle` computed paints the reverse-paint name
-  // on the same element when we come back from the detail page, so the
-  // forward morph here pairs with the reverse paint automatically.
-  const thumb = currentTarget?.querySelector<HTMLElement>(".r-gc__art") ?? null;
-  if (!thumb) {
-    void navigate();
-    return;
-  }
-  morphTransition({ el: thumb, name: `rom-cover-${item.id}` }, navigate);
+function navigateTo(item: SimpleRom) {
+  const target = router.resolve(`/rom/${item.id}`);
+  skipTransitionTo(target.fullPath);
+  void router.push(target);
 }
 
 function onRowClick(e: MouseEvent) {
@@ -312,10 +298,10 @@ function onRowClick(e: MouseEvent) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
     return;
   }
-  // Default click: prevent the anchor's native navigation, run the
-  // morph, then push the route.
+  // Default click: prevent native navigation and switch routes without a
+  // view transition.
   e.preventDefault();
-  navigateTo(item, rowEl.value);
+  navigateTo(item);
 }
 
 // Mirror of GameCard's onHighlight: swap the AppLayout backdrop to the

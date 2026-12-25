@@ -108,6 +108,23 @@ describe("the rom route", () => {
     await localesReady;
   });
 
+  it("skips page transitions into and out of game details", async () => {
+    storeAuth().setCurrentUser(userFixture({ id: 1 }));
+    getRom.mockResolvedValue({
+      data: detailedRomFixture({ id: 17, name: "Game 17" }),
+    });
+    await stubStartViewTransition(Promise.resolve());
+
+    try {
+      await router.push({ name: ROUTES.ROM, params: { rom: 17 } });
+      await router.push({ name: ROUTES.HOME });
+
+      expect(document.startViewTransition).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, "startViewTransition");
+    }
+  });
+
   // A play page writes saves server-side and then navigates here, so an id
   // matching the route is not proof the store's copy is current.
   it("re-reads a rom the store already holds", async () => {
