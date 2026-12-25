@@ -23,15 +23,11 @@ function makeRouter(): Router {
   });
 }
 
-async function mountCard(
-  romId: number,
-  router: Router,
-  props: Record<string, unknown> = {},
-) {
+async function mountCard(romId: number, router: Router) {
   await router.push("/");
   await router.isReady();
   return mount(GameCard, {
-    props: { rom: rom(romId), selectable: true, position: 0, ...props },
+    props: { rom: rom(romId), selectable: true, position: 0 },
     global: { plugins: [router] },
   });
 }
@@ -149,16 +145,5 @@ describe("GameCard static", () => {
       global: { plugins: [makeRouter()] },
     });
     expect(toggle.find(".r-gc").attributes("aria-pressed")).toBe("false");
-  });
-});
-
-describe("GameCard hover lift", () => {
-  it("keeps the link interactive while suppressing the art lift", async () => {
-    const wrapper = await mountCard(1, makeRouter(), { noHoverLift: true });
-    const card = wrapper.find(".r-gc");
-
-    expect(card.classes()).toContain("r-gc--no-lift");
-    expect(card.classes()).not.toContain("r-gc--no-hover");
-    expect(card.element.tagName).toBe("A");
   });
 });

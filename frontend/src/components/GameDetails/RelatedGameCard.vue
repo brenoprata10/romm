@@ -223,7 +223,6 @@ function onClick(e: MouseEvent) {
     :rom="syntheticRom"
     static
     :show-platform-icon="false"
-    no-hover-lift
     :cover-src="game.cover_url"
     @click="onClick"
   >

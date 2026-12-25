@@ -21,7 +21,7 @@ defineProps<{
       :key="`sim-${item.rom.id}`"
       class="similar-games__item"
     >
-      <GameCard :rom="item.rom" :webp="webp" no-hover-lift />
+      <GameCard :rom="item.rom" :webp="webp" />
       <RecommendationReason :reasons="item.reasons" />
     </div>
   </div>

@@ -43,6 +43,21 @@ describe("GameCover hover", () => {
     expect(animation.active?.value).toBe(false);
   });
 
+  it("replaces the image element when its cover source changes", async () => {
+    const wrapper = mount(GameCover, {
+      props: {
+        rom: null,
+        title: "Hollow Knight",
+        coverSrc: "/first-cover.jpg",
+      },
+    });
+    const firstImage = wrapper.get(".game-cover__img").element;
+
+    await wrapper.setProps({ coverSrc: "/second-cover.jpg" });
+
+    expect(wrapper.get(".game-cover__img").element).not.toBe(firstImage);
+  });
+
   it("stops listening once unmounted", async () => {
     const wrapper = mount(GameCover, {
       props: { rom: null, title: "Hollow Knight", hoverMotion: true },

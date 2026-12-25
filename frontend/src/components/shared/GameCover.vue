@@ -256,6 +256,7 @@ defineExpose({
   >
     <img
       v-if="showingImage"
+      :key="activeSrc ?? ''"
       ref="imgEl"
       :src="
         showFallback

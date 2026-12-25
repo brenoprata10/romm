@@ -1266,7 +1266,6 @@ defineExpose({
                 :rom="getRomAt(p)!"
                 :webp="supportsWebp"
                 :show-platform-icon="showPlatformBadge"
-                no-hover-lift
                 selectable
                 :position="p"
                 @ratio="onCardRatio"
