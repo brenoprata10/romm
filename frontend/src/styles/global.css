@@ -513,6 +513,8 @@ html.r-reduced-motion {
   animation-name: r-home-card-fade;
   animation-duration: 200ms;
   animation-timing-function: ease-out;
+  /* Keep the staggered start hidden, but release the finished layer. */
+  animation-fill-mode: backwards;
 }
 @keyframes r-home-card-fade {
   from {
