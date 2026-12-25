@@ -21,7 +21,9 @@ const {
   getRandomRom,
   getRoms,
   bulkDownloadRoms,
+  downloadRoms,
   getVirtualCollection,
+  isDesktop,
   push,
   replace,
   routeGuards,
@@ -32,7 +34,9 @@ const {
   getRandomRom: vi.fn(),
   getRoms: vi.fn(),
   bulkDownloadRoms: vi.fn(),
+  downloadRoms: vi.fn(),
   getVirtualCollection: vi.fn(),
+  isDesktop: { value: false },
   push: vi.fn(),
   replace: vi.fn(),
   routeGuards: [] as ((
@@ -73,6 +77,15 @@ vi.mock("@/plugins/router", () => ({
 
 vi.mock("@/services/api/rom", () => ({
   default: { getRandomRom, getRoms, bulkDownloadRoms },
+}));
+
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  isRommateDesktop: () => isDesktop.value,
+}));
+
+vi.mock("@/stores/nativeDownloads", () => ({
+  useNativeDownloadsStore: () => ({ downloadRoms }),
 }));
 
 vi.mock("@/services/api/collection", () => ({
@@ -189,7 +202,9 @@ function runRouteGuards(name: string, collection: string) {
 
 describe("Collection view random rom", () => {
   beforeEach(() => {
+    isDesktop.value = false;
     bulkDownloadRoms.mockReset();
+    downloadRoms.mockReset().mockResolvedValue(undefined);
     snackbarError.mockReset();
     snackbarInfo.mockReset();
     routeGuards.length = 0;
@@ -212,6 +227,36 @@ describe("Collection view random rom", () => {
       smartCollectionId: undefined,
       filename: "Collection 1.zip",
     });
+    expect(getRoms).not.toHaveBeenCalled();
+    expect(downloadRoms).not.toHaveBeenCalled();
+  });
+
+  it("queues collection ROMs as native downloads in Rommate", async () => {
+    isDesktop.value = true;
+    const roms = [rom(11), rom(12)];
+    getRoms.mockResolvedValue({
+      data: { items: roms, limit: 1000, total: null },
+    });
+
+    const wrapper = await mountView();
+    await wrapper.get("button.download").trigger("click");
+    await flushPromises();
+
+    expect(getRoms).toHaveBeenCalledWith({
+      collectionId: 1,
+      virtualCollectionId: undefined,
+      smartCollectionId: undefined,
+      limit: 1000,
+      offset: 0,
+      withTotal: false,
+      withCharIndex: false,
+      withRomIdIndex: false,
+    });
+    expect(downloadRoms).toHaveBeenCalledWith(roms);
+    expect(bulkDownloadRoms).not.toHaveBeenCalled();
+    expect(snackbarInfo).toHaveBeenCalledWith(
+      'gallery.selection-download-many:{"n":2}',
+    );
   });
 
   it("resolves a pick with a single scoped request", async () => {

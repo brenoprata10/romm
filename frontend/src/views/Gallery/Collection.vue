@@ -35,13 +35,18 @@ import type { RTabNavItem } from "@/lib";
 import { ROUTES } from "@/plugins/router";
 import collectionApi from "@/services/api/collection";
 import romApi from "@/services/api/rom";
+import { isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeCollections, {
   type Collection,
   type SmartCollection,
   type VirtualCollection,
 } from "@/stores/collections";
-import storeGalleryRoms from "@/stores/galleryRoms";
+import storeGalleryRoms, {
+  SELECT_ALL_PAGE_SIZE,
+} from "@/stores/galleryRoms";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
+import type { SimpleRom } from "@/stores/roms";
 import { collectionCoverList } from "@/utils/collectionCovers";
 
 type AnyCollection = Collection | VirtualCollection | SmartCollection;
@@ -54,6 +59,7 @@ const confirm = useConfirm();
 const snackbar = useSnackbar();
 const collectionsStore = storeCollections();
 const galleryRoms = storeGalleryRoms();
+const nativeDownloads = useNativeDownloadsStore();
 const { toWebp } = useWebpSupport();
 
 const notFound = ref(false);
@@ -63,6 +69,7 @@ const currentCollection = ref<AnyCollection | null>(null);
 const shellRef = ref<InstanceType<typeof GalleryShell> | null>(null);
 const deleting = ref(false);
 const randomLoading = ref(false);
+const downloadingCollection = ref(false);
 const canDownload = useCan("rom.download");
 
 usePageTitle(() => currentCollection.value?.name ?? null);
@@ -277,22 +284,57 @@ watch(
 );
 
 // ── Download ───────────────────────────────────────────────────
-// Triggered from the InfoPanel's download button. Delegates to the
-// API's bulk-download endpoint, which streams a ZIP of all ROMs in the
-// collection. The endpoint is smart enough to handle regular / virtual
-// / smart collections, so we just pass the right ID and let it figure
-// out which ROMs to include.
-function onDownload() {
+async function onDownload() {
   const c = currentCollection.value;
-  if (!c || !c.rom_count) return;
+  if (!c || !c.rom_count || downloadingCollection.value) return;
   const kind = currentKind.value;
-  void romApi.bulkDownloadRoms({
-    collectionId: kind === "regular" ? Number(c.id) : undefined,
-    virtualCollectionId: kind === "virtual" ? String(c.id) : undefined,
-    smartCollectionId: kind === "smart" ? Number(c.id) : undefined,
-    filename: `${c.name}.zip`,
-  });
-  snackbar.info(t("gallery.selection-download-many", { n: c.rom_count }));
+  const collectionId = kind === "regular" ? Number(c.id) : undefined;
+  const virtualCollectionId =
+    kind === "virtual" ? String(c.id) : undefined;
+  const smartCollectionId = kind === "smart" ? Number(c.id) : undefined;
+
+  if (!isRommateDesktop()) {
+    void romApi.bulkDownloadRoms({
+      collectionId,
+      virtualCollectionId,
+      smartCollectionId,
+      filename: `${c.name}.zip`,
+    });
+    snackbar.info(t("gallery.selection-download-many", { n: c.rom_count }));
+    return;
+  }
+
+  downloadingCollection.value = true;
+  try {
+    const roms: SimpleRom[] = [];
+    let offset = 0;
+    let hasMorePages = true;
+    while (hasMorePages) {
+      const { data } = await romApi.getRoms({
+        ...(collectionId !== undefined && { collectionId }),
+        ...(virtualCollectionId !== undefined && { virtualCollectionId }),
+        ...(smartCollectionId !== undefined && { smartCollectionId }),
+        limit: SELECT_ALL_PAGE_SIZE,
+        offset,
+        withTotal: false,
+        withCharIndex: false,
+        withRomIdIndex: false,
+      });
+      roms.push(...data.items);
+      hasMorePages = data.items.length === data.limit;
+      offset += data.limit;
+    }
+    if (roms.length === 0) return;
+
+    void nativeDownloads.downloadRoms(roms).catch(() => {
+      snackbar.error(t("common.unknown-error"));
+    });
+    snackbar.info(t("gallery.selection-download-many", { n: roms.length }));
+  } catch {
+    snackbar.error(t("common.unknown-error"));
+  } finally {
+    downloadingCollection.value = false;
+  }
 }
 
 // ── Random ROM ──────────────────────────────────────────────────
