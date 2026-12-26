@@ -72,8 +72,14 @@ const widthStyle = computed(() => ({
         class="r-download-action__fill"
         :class="{ 'r-download-action__fill--indeterminate': indeterminate }"
         aria-hidden="true"
+      >
+        <span v-if="!indeterminate" class="r-download-action__sheen" />
+      </span>
+      <span
+        v-if="indeterminate"
+        class="r-download-action__sheen"
+        aria-hidden="true"
       />
-      <span class="r-download-action__sheen" aria-hidden="true" />
       <span class="r-download-action__amount" aria-hidden="true">
         {{ amountLabel }}
       </span>
@@ -132,6 +138,7 @@ const widthStyle = computed(() => ({
   position: absolute;
   z-index: 0;
   inset: 0 auto 0 0;
+  overflow: hidden;
   width: var(--download-progress, 0%);
   background: color-mix(
     in srgb,
@@ -146,7 +153,7 @@ const widthStyle = computed(() => ({
   z-index: 1;
   inset-block: 0;
   inset-inline-start: 0;
-  width: 36%;
+  width: 100%;
   pointer-events: none;
   background: linear-gradient(
     90deg,
@@ -251,11 +258,15 @@ const widthStyle = computed(() => ({
 
 @keyframes download-action-sheen {
   from {
-    transform: translateX(-110%);
+    transform: translateX(-100%);
   }
   to {
-    transform: translateX(310%);
+    transform: translateX(100%);
   }
+}
+
+:dir(rtl) .r-download-action__sheen {
+  animation-direction: reverse;
 }
 
 @media (prefers-reduced-motion: reduce) {
