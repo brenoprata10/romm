@@ -3,17 +3,26 @@
 // GlobalDialogs stack so the "About" entry in UserMenu renders the v2 glass
 // panel instead of the legacy card.
 import { useResizeObserver } from "@vueuse/core";
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { getVersion } from "@tauri-apps/api/app";
 import { useEmitterEvent } from "@/composables/useEmitterEvent";
 import { useVersionDisplay } from "@/composables/useVersionDisplay";
 import { RDialog, RIcon, RImage, RTooltip } from "@/lib";
+import { handleDesktopExternalLinkClick } from "@/services/desktopExternalLinks";
+import { isRommateDesktop } from "@/services/desktopServer";
 
 defineOptions({ inheritAttrs: false });
 
 const { t } = useI18n();
 const { version, href: versionHref } = useVersionDisplay();
 const show = ref(false);
+const rommateVersion = ref("");
+
+onMounted(async () => {
+  if (!isRommateDesktop()) return;
+  rommateVersion.value = await getVersion().catch(() => "");
+});
 
 const openHandler = () => {
   show.value = true;
@@ -32,7 +41,7 @@ type Link = {
   href: string;
 };
 
-const links = computed<Link[]>(() => [
+const rommLinks = computed<Link[]>(() => [
   {
     isotipo: true,
     label: t("common.about-version"),
@@ -59,6 +68,36 @@ const links = computed<Link[]>(() => [
   },
 ]);
 
+const rommateLinks = computed<Link[]>(() =>
+  isRommateDesktop()
+    ? [
+        ...(rommateVersion.value
+          ? [
+              {
+                icon: "mdi-tag-outline",
+                label: t("common.about-rommate-version"),
+                value: rommateVersion.value,
+                href: "https://github.com/brenoprata10/rommate/releases/latest",
+              },
+            ]
+          : []),
+        {
+          icon: "mdi-code-braces",
+          label: t("common.about-source-code"),
+          value: "GitHub",
+          href: "https://github.com/brenoprata10/rommate",
+        },
+        {
+          icon: "mdi-heart-outline",
+          label: t("common.about-donate"),
+          value: "GitHub Sponsors",
+          href: "https://github.com/sponsors/brenoprata10",
+        },
+      ]
+    : [],
+);
+const allLinks = computed(() => [...rommLinks.value, ...rommateLinks.value]);
+
 // Which tiles cut their value off, and then show it in full. Measured whenever
 // the grid lays out or a value changes, as RTooltip decides on the pointer's arrival.
 const grid = ref<HTMLElement | null>(null);
@@ -72,7 +111,9 @@ function measure() {
 }
 
 useResizeObserver(grid, measure);
-watch(() => links.value.map((link) => link.value), measure, { flush: "post" });
+watch(() => allLinks.value.map((link) => link.value), measure, {
+  flush: "post",
+});
 </script>
 
 <template>
@@ -87,36 +128,46 @@ watch(() => links.value.map((link) => link.value), measure, { flush: "post" });
     </template>
     <template #content>
       <div ref="grid" class="r-about">
-        <a
-          v-for="(link, index) in links"
-          :key="link.label"
-          :href="link.href"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="r-about__tile"
+        <template
+          v-for="(link, index) in allLinks"
+          :key="`${index}-${link.label}`"
         >
-          <div class="r-about__icon">
-            <RImage
-              v-if="link.isotipo"
-              src="/assets/isotipo.svg"
-              alt="RomM"
-              :width="18"
-              :height="18"
-              contain
+          <h2
+            v-if="index === rommLinks.length && rommateLinks.length"
+            class="r-about__section-title"
+          >
+            Rommate
+          </h2>
+          <a
+            :href="link.href"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="r-about__tile"
+            @click="handleDesktopExternalLinkClick($event, link.href)"
+          >
+            <div class="r-about__icon">
+              <RImage
+                v-if="link.isotipo"
+                src="/assets/isotipo.svg"
+                alt="RomM"
+                :width="18"
+                :height="18"
+                contain
+              />
+              <RIcon v-else-if="link.icon" :icon="link.icon" size="18" />
+            </div>
+            <div class="r-about__meta">
+              <span class="r-about__label">{{ link.label }}</span>
+              <span class="r-about__value">{{ link.value }}</span>
+            </div>
+            <RIcon icon="mdi-open-in-new" size="14" class="r-about__chev" />
+            <RTooltip
+              activator="parent"
+              :text="link.value"
+              :disabled="!truncated[index]"
             />
-            <RIcon v-else-if="link.icon" :icon="link.icon" size="18" />
-          </div>
-          <div class="r-about__meta">
-            <span class="r-about__label">{{ link.label }}</span>
-            <span class="r-about__value">{{ link.value }}</span>
-          </div>
-          <RIcon icon="mdi-open-in-new" size="14" class="r-about__chev" />
-          <RTooltip
-            activator="parent"
-            :text="link.value"
-            :disabled="!truncated[index]"
-          />
-        </a>
+          </a>
+        </template>
       </div>
     </template>
   </RDialog>
@@ -172,6 +223,16 @@ watch(() => links.value.map((link) => link.value), measure, { flush: "post" });
 
 .r-about__label {
   font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--r-color-fg-muted);
+}
+
+.r-about__section-title {
+  grid-column: 1 / -1;
+  margin: 4px 0 -2px;
+  font-size: 11px;
+  font-weight: var(--r-font-weight-medium);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--r-color-fg-muted);
