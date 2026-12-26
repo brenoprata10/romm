@@ -72,14 +72,8 @@ const widthStyle = computed(() => ({
         class="r-download-action__fill"
         :class="{ 'r-download-action__fill--indeterminate': indeterminate }"
         aria-hidden="true"
-      >
-        <span v-if="!indeterminate" class="r-download-action__sheen" />
-      </span>
-      <span
-        v-if="indeterminate"
-        class="r-download-action__sheen"
-        aria-hidden="true"
       />
+      <span class="r-download-action__sheen" aria-hidden="true" />
       <span class="r-download-action__amount" aria-hidden="true">
         {{ amountLabel }}
       </span>
@@ -113,10 +107,10 @@ const widthStyle = computed(() => ({
   overflow: hidden;
   box-sizing: border-box;
   align-items: center;
-  border: 1px solid var(--r-color-border-strong);
+  border: 1px solid var(--r-color-overlay-border);
   border-radius: var(--r-radius-pill);
-  background: var(--r-color-surface);
-  color: var(--r-color-fg-secondary);
+  background: var(--r-color-overlay-scrim-soft);
+  color: var(--r-color-overlay-fg-secondary);
   backdrop-filter: blur(20px);
 }
 
@@ -142,8 +136,8 @@ const widthStyle = computed(() => ({
   width: var(--download-progress, 0%);
   background: color-mix(
     in srgb,
-    var(--r-color-brand-primary-solid) 42%,
-    var(--r-color-surface)
+    var(--r-color-brand-primary-solid) 55%,
+    var(--r-color-overlay-scrim-strong)
   );
   transition: width 260ms var(--r-motion-ease-out);
 }
@@ -153,17 +147,17 @@ const widthStyle = computed(() => ({
   z-index: 1;
   inset-block: 0;
   inset-inline-start: 0;
-  width: 100%;
+  width: 42%;
   pointer-events: none;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, white 3%, transparent) 25%,
-    color-mix(in srgb, white 16%, transparent) 50%,
-    color-mix(in srgb, white 3%, transparent) 75%,
+    color-mix(in srgb, white 12%, transparent) 25%,
+    color-mix(in srgb, white 48%, transparent) 50%,
+    color-mix(in srgb, white 12%, transparent) 75%,
     transparent 100%
   );
-  transform: translateX(-100%);
+  transform: translateX(-125%);
   animation: download-action-sheen 1.8s linear infinite;
 }
 
@@ -218,10 +212,10 @@ const widthStyle = computed(() => ({
   height: 20px;
   margin-inline-end: 4px;
   place-items: center;
-  border: 1px solid var(--r-color-border);
+  border: 1px solid var(--r-color-overlay-border);
   border-radius: var(--r-radius-pill);
-  background: var(--r-color-surface);
-  color: var(--r-color-fg-muted);
+  background: var(--r-color-overlay-scrim-strong);
+  color: var(--r-color-overlay-fg);
   cursor: pointer;
 }
 
@@ -258,10 +252,10 @@ const widthStyle = computed(() => ({
 
 @keyframes download-action-sheen {
   from {
-    transform: translateX(-100%);
+    transform: translateX(-125%);
   }
   to {
-    transform: translateX(100%);
+    transform: translateX(360%);
   }
 }
 

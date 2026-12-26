@@ -19,9 +19,11 @@ type Flags = {
   canDelete: boolean;
   canJoinStream: boolean;
   canDownload: boolean;
+  canShowDownloadAction: boolean;
   canInstallLocally: boolean;
   isLocalRomDownloaded: boolean;
   canOpenDownloadDirectory: boolean;
+  canOpenRomDirectory: boolean;
   canInstallOnDevice: boolean;
 };
 
@@ -46,9 +48,11 @@ const defaultFlags: Flags = {
   canDelete: true,
   canJoinStream: false,
   canInstallOnDevice: false,
+  canShowDownloadAction: true,
   canInstallLocally: true,
   isLocalRomDownloaded: false,
   canOpenDownloadDirectory: false,
+  canOpenRomDirectory: false,
 };
 const flags: Flags = { ...defaultFlags };
 
@@ -238,6 +242,25 @@ describe("GameActionsList: playing", () => {
     expect(shown).not.toContain("rom.play");
     expect(shown).not.toContain("rom.stream");
     expect(shown).not.toContain("rom.stream-on");
+  });
+});
+
+describe("GameActionsList: multi-file ROMs", () => {
+  it("offers Open directory instead of Play on this device", async () => {
+    const wrapper = mountList({
+      canPlayLocally: false,
+      canOpenRomDirectory: true,
+      canShowDownloadAction: false,
+    });
+    const shown = labels(wrapper);
+
+    expect(shown).toContain("rom.open-folder-location");
+    expect(shown).not.toContain("rom.play");
+    expect(shown).not.toContain("rom.download");
+    await wrapper
+      .findAll(".item")
+      [shown.indexOf("rom.open-folder-location")]!.trigger("click");
+    expect(openDownloadDirectory).toHaveBeenCalledOnce();
   });
 });
 

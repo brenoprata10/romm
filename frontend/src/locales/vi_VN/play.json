@@ -168,6 +168,7 @@
   "play-native": "Chơi trên máy này",
   "play-native-in": "Chơi trong {emulator}",
   "play-on": "Stream trên {label}",
+  "play-with-retroarch": "Chơi bằng RetroArch",
   "powered-by": "Vận hành bởi",
   "quick-state-loaded": "Đã nạp state nhanh",
   "quit": "Thoát",

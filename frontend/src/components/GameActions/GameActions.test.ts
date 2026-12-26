@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import GameActionButton from "@/components/GameActions/GameActionButton.vue";
 import { romFixture, romUserFixture } from "@/utils/rom.fixtures";
 import GameActions from "./GameActions.vue";
 
@@ -8,7 +9,9 @@ const actions = vi.hoisted(() => ({
   canPlayStream: { value: false },
   canJoinStream: { value: false },
   canPlay: { value: true },
+  canOpenRomDirectory: { value: false },
   canDownload: { value: true },
+  canShowDownloadAction: { value: true },
   canInstallLocally: { value: true },
   canDeleteLocalDownload: { value: false },
   localDownloadDeletePending: { value: false },
@@ -70,6 +73,7 @@ describe("GameActions score metrics", () => {
 
 describe("GameActions local ROM deletion", () => {
   beforeEach(() => {
+    actions.canPlayLocally.value = true;
     actions.canInstallLocally.value = true;
     actions.canDeleteLocalDownload.value = false;
     actions.deleteLocalDownload.mockReset();
@@ -100,5 +104,49 @@ describe("GameActions local ROM deletion", () => {
     expect(nativePlayButton.element.nextElementSibling).toBe(button.element);
     await button.trigger("click");
     expect(actions.deleteLocalDownload).toHaveBeenCalledOnce();
+  });
+
+  it("uses an icon-only RetroArch action when Play is available", () => {
+    actions.canPlayLocally.value = true;
+    const wrapper = mountActions();
+    const downloadAction = wrapper
+      .findAllComponents(GameActionButton)
+      .find((button) => button.props("action") === "download");
+
+    expect(downloadAction?.props("retroArchIconOnly")).toBe(true);
+  });
+
+  it("keeps the RetroArch action labelled when Play is unavailable", () => {
+    actions.canPlayLocally.value = false;
+    const wrapper = mountActions();
+    const downloadAction = wrapper
+      .findAllComponents(GameActionButton)
+      .find((button) => button.props("action") === "download");
+
+    expect(downloadAction?.props("retroArchIconOnly")).toBe(false);
+    actions.canPlayLocally.value = true;
+  });
+});
+
+describe("GameActions multi-file ROMs", () => {
+  it("offers Open directory instead of Play on this device", () => {
+    actions.canOpenRomDirectory.value = true;
+    actions.canPlayLocally.value = false;
+    actions.canShowDownloadAction.value = false;
+
+    const wrapper = mountActions();
+
+    expect(
+      wrapper.find('game-action-button-stub[action="open-directory"]').exists(),
+    ).toBe(true);
+    expect(wrapper.find('game-action-button-stub[action="play"]').exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.find('game-action-button-stub[action="download"]').exists(),
+    ).toBe(false);
+    actions.canOpenRomDirectory.value = false;
+    actions.canPlayLocally.value = true;
+    actions.canShowDownloadAction.value = true;
   });
 });

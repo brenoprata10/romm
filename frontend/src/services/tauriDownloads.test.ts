@@ -35,10 +35,26 @@ describe("Tauri ROM downloads", () => {
   it("checks the local path through the Tauri command", async () => {
     harness.invoke.mockResolvedValue(true);
 
-    await expect(isNativeRomDownloaded("game.sfc", "snes")).resolves.toBe(true);
+    await expect(
+      isNativeRomDownloaded("game.sfc", "snes", false),
+    ).resolves.toBe(true);
     expect(harness.invoke).toHaveBeenCalledWith("command_is_file_downloaded", {
       fileName: "game.sfc",
       platformSlug: "snes",
+      isMultiFile: false,
+    });
+  });
+
+  it("marks multi-file downloads for extracted-folder checks", async () => {
+    harness.invoke.mockResolvedValue(true);
+
+    await expect(
+      isNativeRomDownloaded("game.zip", "gamecube", true),
+    ).resolves.toBe(true);
+    expect(harness.invoke).toHaveBeenCalledWith("command_is_file_downloaded", {
+      fileName: "game.zip",
+      platformSlug: "gamecube",
+      isMultiFile: true,
     });
   });
 
@@ -47,6 +63,7 @@ describe("Tauri ROM downloads", () => {
       {
         platformSlug: "snes",
         fileName: "game.sfc",
+        isDirectory: false,
         installedAtMs: 1_700_000_000_000,
       },
     ];

@@ -19,6 +19,7 @@ import {
 } from "@/services/tauriDownloads";
 import storePlatforms from "@/stores/platforms";
 import type { SimpleRom } from "@/stores/roms";
+import { getNativeDownloadFileName } from "@/utils/downloadPath";
 
 export interface NativeRomDownload {
   id: string;
@@ -108,7 +109,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   }
 
   function fileKey(rom: SimpleRom): string {
-    return `${rom.platform_fs_slug}/${rom.fs_name}`;
+    return `${rom.platform_fs_slug}/${getNativeDownloadFileName(rom)}`;
   }
 
   async function refreshInstalledRoms(): Promise<void> {
@@ -217,7 +218,11 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     const pending = checks.get(key);
     if (pending) return pending;
 
-    const check = isNativeRomDownloaded(rom.fs_name, rom.platform_fs_slug)
+    const check = isNativeRomDownloaded(
+      getNativeDownloadFileName(rom),
+      rom.platform_fs_slug,
+      rom.has_multiple_files || (rom.files?.length ?? 0) > 1,
+    )
       .then((downloaded) => {
         localFiles.value[key] = downloaded;
         localFileCheckedAt.value[key] = Date.now();
@@ -305,7 +310,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       throw new Error("Cannot delete a ROM while it is downloading.");
     }
 
-    await deleteNativeRom(rom.fs_name, rom.platform_fs_slug);
+    await deleteNativeRom(getNativeDownloadFileName(rom), rom.platform_fs_slug);
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
     void refreshInstalledRoms();

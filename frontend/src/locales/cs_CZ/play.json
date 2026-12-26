@@ -168,6 +168,7 @@
   "play-native": "Hrát na tomto zařízení",
   "play-native-in": "Hrát v {emulator}",
   "play-on": "Streamovat na {label}",
+  "play-with-retroarch": "Hrát s RetroArchem",
   "powered-by": "Poháněno",
   "quick-state-loaded": "Rychlý stav načten",
   "quit": "Ukončit",

@@ -17,6 +17,7 @@ export type NativeDownloadEvent =
 export interface NativeDownloadedRomFile {
   platformSlug: string;
   fileName: string;
+  isDirectory: boolean;
   installedAtMs: number | null;
 }
 
@@ -25,10 +26,12 @@ const activeChannels = new Map<string, Channel<NativeDownloadEvent>>();
 export async function isNativeRomDownloaded(
   fileName: string,
   platformSlug: string,
+  isMultiFile = false,
 ): Promise<boolean> {
   return invoke<boolean>("command_is_file_downloaded", {
     fileName,
     platformSlug,
+    isMultiFile,
   });
 }
 

@@ -58,7 +58,9 @@ import RTooltip from "@/lib/structural/RTooltip/RTooltip.vue";
 import { ROUTES } from "@/plugins/routeNames";
 import { skipTransitionTo } from "@/plugins/transition";
 import storeGallerySelection from "@/stores/gallerySelection";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import type { SimpleRom } from "@/stores/roms";
+import { getNativeDownloadFileName } from "@/utils/downloadPath";
 
 defineOptions({ inheritAttrs: false });
 
@@ -251,6 +253,15 @@ const actions =
         coverEl: () => coverRef.value?.el() ?? null,
       });
 if (actions) provide(GAME_ACTIONS_KEY, actions);
+const nativeDownloads = actions ? useNativeDownloadsStore() : null;
+const nativeDownloadKey = computed(
+  () =>
+    `${props.rom.platform_fs_slug}/${getNativeDownloadFileName(props.rom)}`,
+);
+const isDownloadInProgress = computed(() => {
+  const download = nativeDownloads?.downloads[nativeDownloadKey.value];
+  return Boolean(download && download.event !== "finished");
+});
 
 // Stop propagation so the card's morph + router push doesn't fire when
 // the user actually wanted to jump to the platform gallery.
@@ -487,7 +498,13 @@ function onCardKeydown(e: KeyboardEvent) {
         <div class="r-gc__overlay">
           <div class="r-gc__overlay-center">
             <GameActionButton
-              v-if="actions?.canPlayLocally.value"
+              v-if="actions?.canOpenRomDirectory.value"
+              :rom="rom"
+              action="open-directory"
+              variant="emphasized"
+            />
+            <GameActionButton
+              v-else-if="actions?.canPlayLocally.value"
               :rom="rom"
               action="play"
               variant="emphasized"
@@ -498,11 +515,21 @@ function onCardKeydown(e: KeyboardEvent) {
               action="stream"
               variant="brand"
             />
+            <GameActionButton
+              v-if="
+                actions?.canShowDownloadAction.value && !isDownloadInProgress
+              "
+              :rom="rom"
+              action="download"
+              variant="emphasized"
+            />
           </div>
 
           <div class="r-gc__overlay-bottom">
             <GameActionButton
-              v-if="actions?.canDownload.value"
+              v-if="
+                actions?.canShowDownloadAction.value && isDownloadInProgress
+              "
               :rom="rom"
               action="download"
               size="small"

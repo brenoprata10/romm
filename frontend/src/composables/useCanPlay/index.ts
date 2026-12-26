@@ -92,7 +92,7 @@ export function useCanPlay(getRom: () => SimpleRom | null | undefined): {
   // "something to boot" rule applies.
   const canPlayNative = computed(() => {
     const rom = getRom();
-    if (!rom?.has_file_on_disk) return false;
+    if (!rom?.has_file_on_disk || rom.has_multiple_files) return false;
     return nativeStore.isSupportedPlatform(rom.platform_slug);
   });
 

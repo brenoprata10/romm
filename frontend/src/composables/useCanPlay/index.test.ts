@@ -170,6 +170,15 @@ describe("useCanPlay", () => {
     expect(canPlay.value).toBe(false);
   });
 
+  it("does not offer native boot for a multi-file ROM", () => {
+    nativeSupported.value = true;
+    const { canPlayNative } = useCanPlay(() =>
+      playableRom({ has_multiple_files: true }),
+    );
+
+    expect(canPlayNative.value).toBe(false);
+  });
+
   it.each([
     ["EJS", "ejs", "canPlayEJS", []],
     ["js-dos", "jsDos", "canPlayJsDos", []],

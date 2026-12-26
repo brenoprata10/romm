@@ -11,7 +11,8 @@ const desktop = vi.hoisted(() => ({ value: true }));
 const notifyRomDownloadCompleted = vi.fn();
 const setDesktopDownloadProgress = vi.fn();
 const isNativeRomDownloaded = vi.fn(
-  (_fileName: string, _platformSlug: string) => Promise.resolve(false),
+  (_fileName: string, _platformSlug: string, _isMultiFile: boolean) =>
+    Promise.resolve(false),
 );
 const deleteNativeRom = vi.fn(
   (_fileName: string, _platformSlug: string) => Promise.resolve(),
@@ -86,7 +87,34 @@ describe("native ROM downloads", () => {
 
     await expect(store.checkLocalFile(rom())).resolves.toBe(true);
     expect(store.localFiles["snes/game.sfc"]).toBe(true);
-    expect(isNativeRomDownloaded).toHaveBeenCalledWith("game.sfc", "snes");
+    expect(isNativeRomDownloaded).toHaveBeenCalledWith(
+      "game.sfc",
+      "snes",
+      false,
+    );
+  });
+
+  it("uses the ZIP filename for multi-file ROM checks and deletion", async () => {
+    isNativeRomDownloaded.mockResolvedValue(true);
+    const store = useNativeDownloadsStore();
+    const multiFileRom = rom({
+      fs_name: "Final Fantasy VII",
+      has_multiple_files: true,
+    });
+
+    await expect(store.checkLocalFile(multiFileRom)).resolves.toBe(true);
+    expect(isNativeRomDownloaded).toHaveBeenCalledWith(
+      "Final Fantasy VII.zip",
+      "snes",
+      true,
+    );
+    expect(store.localFiles["snes/Final Fantasy VII.zip"]).toBe(true);
+
+    await store.deleteLocalRom(multiFileRom);
+    expect(deleteNativeRom).toHaveBeenCalledWith(
+      "Final Fantasy VII.zip",
+      "snes",
+    );
   });
 
   it("matches the filesystem inventory to catalog ROMs and keeps the newest 15", async () => {
@@ -97,6 +125,7 @@ describe("native ROM downloads", () => {
     const inventory = Array.from({ length: 18 }, (_, index) => ({
       platformSlug: "snes",
       fileName: `game-${index + 1}.sfc`,
+      isDirectory: false,
       installedAtMs: 1_700_000_000_000 + index,
     }));
     listNativeDownloadedRoms.mockResolvedValue(inventory);
@@ -132,6 +161,68 @@ describe("native ROM downloads", () => {
         withTotal: false,
       }),
     );
+  });
+
+  it("matches downloaded archives to multi-file ROMs in the catalog", async () => {
+    const { platformFixture } = await import("@/utils/platform.fixtures");
+    const platforms = (await import("@/stores/platforms")).default();
+    platforms.set([platformFixture({ id: 1, fs_slug: "snes" })]);
+    listNativeDownloadedRoms.mockResolvedValue([
+      {
+        platformSlug: "snes",
+        fileName: "Final Fantasy VII.zip",
+        isDirectory: false,
+        installedAtMs: 1_700_000_000_000,
+      },
+    ]);
+    getRoms.mockResolvedValue({
+      data: {
+        items: [
+          rom({
+            fs_name: "Final Fantasy VII",
+            has_multiple_files: true,
+          }),
+        ],
+        limit: 200,
+      },
+    });
+
+    const store = useNativeDownloadsStore();
+    await store.refreshInstalledRoms();
+
+    expect(store.installedRoms).toHaveLength(1);
+    expect(store.installedRoms[0]?.rom.fs_name).toBe("Final Fantasy VII");
+  });
+
+  it("matches extracted multi-file ROM directories in the catalog", async () => {
+    const { platformFixture } = await import("@/utils/platform.fixtures");
+    const platforms = (await import("@/stores/platforms")).default();
+    platforms.set([platformFixture({ id: 1, fs_slug: "snes" })]);
+    listNativeDownloadedRoms.mockResolvedValue([
+      {
+        platformSlug: "snes",
+        fileName: "Final Fantasy VII",
+        isDirectory: true,
+        installedAtMs: 1_700_000_000_000,
+      },
+    ]);
+    getRoms.mockResolvedValue({
+      data: {
+        items: [
+          rom({
+            fs_name: "Final Fantasy VII",
+            has_multiple_files: true,
+          }),
+        ],
+        limit: 200,
+      },
+    });
+
+    const store = useNativeDownloadsStore();
+    await store.refreshInstalledRoms();
+
+    expect(store.installedRoms).toHaveLength(1);
+    expect(store.installedRoms[0]?.rom.fs_name).toBe("Final Fantasy VII");
   });
 
   it("replaces an in-flight scan with the newest requested scan", async () => {

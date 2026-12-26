@@ -54,11 +54,19 @@ export function getDownloadPath({
 /** The name the content endpoint serves a whole rom under: the sole file's own
  *  name, or the rom's name with a zip extension, mirroring `get_rom_content`. */
 export function getDownloadFileName(rom: SimpleRom): string {
+  if (rom.has_multiple_files) return `${rom.fs_name}.zip`;
   const sole = getSoleRomFile(rom);
   if (sole) return sole.file_name;
   // Nothing to serve; callers gate on a file being on disk.
   if (!rom.files?.length) return rom.fs_name;
   return `${rom.fs_name}.zip`;
+}
+
+/** The filename Rommate stores locally for a downloaded ROM. */
+export function getNativeDownloadFileName(rom: SimpleRom): string {
+  return rom.has_multiple_files || (rom.files?.length ?? 0) > 1
+    ? `${rom.fs_name}.zip`
+    : rom.fs_name;
 }
 
 /** The one file this rom resolves to on disk, or null when it resolves to

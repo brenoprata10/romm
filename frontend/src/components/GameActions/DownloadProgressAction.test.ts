@@ -41,12 +41,10 @@ describe("DownloadProgressAction", () => {
     expect(action.attributes("style")).toContain(
       "--download-action-width: 104px",
     );
+    expect(meter.find(".r-download-action__sheen").exists()).toBe(true);
     expect(
-      wrapper
-        .get(".r-download-action__fill")
-        .find(".r-download-action__sheen")
-        .exists(),
-    ).toBe(true);
+      wrapper.get(".r-download-action__fill").find(".r-download-action__sheen").exists(),
+    ).toBe(false);
     expect(wrapper.get(".r-download-action__amount").text()).toBe(
       "623 MB / 1.35 GB",
     );

@@ -168,6 +168,7 @@
   "play-native": "Játék ezen az eszközön",
   "play-native-in": "Játék a(z) {emulator} programban",
   "play-on": "Streamelés a(z) {label} gépen",
+  "play-with-retroarch": "Játék a RetroArch segítségével",
   "powered-by": "Üzemeltető:",
   "quick-state-loaded": "Gyorsállás betöltve",
   "quit": "Kilépés",

@@ -10,6 +10,7 @@ export {
   getDownloadFileName,
   getDownloadLink,
   getDownloadPath,
+  getNativeDownloadFileName,
   getSoleRomFile,
 } from "@/utils/downloadPath";
 

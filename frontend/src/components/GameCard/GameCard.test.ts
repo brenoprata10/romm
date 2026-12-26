@@ -3,14 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { dropSupersededSkip, isTransitionSkipped } from "@/plugins/transition";
 import storeGallerySelection from "@/stores/gallerySelection";
+import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import type { SimpleRom } from "@/stores/roms";
 import { romFixture } from "@/utils/rom.fixtures";
 import GameCard from "./GameCard.vue";
 
 vi.mock("vue-i18n");
 
-function rom(id: number): SimpleRom {
-  return romFixture({ id, name: `Game ${id}`, platform_slug: "snes" });
+function rom(id: number, overrides: Partial<SimpleRom> = {}): SimpleRom {
+  return romFixture({
+    id,
+    name: `Game ${id}`,
+    platform_slug: "snes",
+    ...overrides,
+  });
 }
 
 function makeRouter(): Router {
@@ -23,16 +29,53 @@ function makeRouter(): Router {
   });
 }
 
-async function mountCard(romId: number, router: Router) {
+async function mountCard(
+  romId: number,
+  router: Router,
+  overrides: Partial<SimpleRom> = {},
+) {
   await router.push("/");
   await router.isReady();
   return mount(GameCard, {
-    props: { rom: rom(romId), selectable: true, position: 0 },
+    props: {
+      rom: rom(romId, overrides),
+      selectable: true,
+      position: 0,
+    },
     global: { plugins: [router] },
   });
 }
 
 describe("GameCard selection", () => {
+  it("keeps active download progress in the bottom action row", async () => {
+    const game = rom(1, {
+      fs_name: "game.sfc",
+      platform_fs_slug: "snes",
+      has_file_on_disk: true,
+      fs_size_bytes: 1024,
+    });
+    const nativeDownloads = useNativeDownloadsStore();
+    nativeDownloads.downloads["snes/game.sfc"] = {
+      id: "download-1",
+      event: "progress",
+      rom: game,
+      downloaded: 143,
+      progress: 14,
+      speed: 1,
+    };
+    const wrapper = await mountCard(1, makeRouter(), game);
+
+    expect(
+      wrapper.get(".r-gc__overlay-center").find(".r-download-action").exists(),
+    ).toBe(false);
+    expect(
+      wrapper.get(".r-gc__overlay-bottom").find(".r-download-action").exists(),
+    ).toBe(true);
+
+    wrapper.unmount();
+    delete nativeDownloads.downloads["snes/game.sfc"];
+  });
+
   it("navigates on a plain click when nothing is selected", async () => {
     const router = makeRouter();
     const wrapper = await mountCard(1, router);

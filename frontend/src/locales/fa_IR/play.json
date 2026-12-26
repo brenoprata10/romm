@@ -168,6 +168,7 @@
   "play-native": "اجرا روی این دستگاه",
   "play-native-in": "اجرا در {emulator}",
   "play-on": "پخش جریانی در {label}",
+  "play-with-retroarch": "بازی با RetroArch",
   "powered-by": "با فناوری",
   "quick-state-loaded": "وضعیت سریع بارگیری شد",
   "quit": "خروج",

@@ -168,6 +168,7 @@
   "play-native": "Gioca su questo dispositivo",
   "play-native-in": "Gioca in {emulator}",
   "play-on": "Trasmetti su {label}",
+  "play-with-retroarch": "Gioca con RetroArch",
   "powered-by": "Powered by",
   "quick-state-loaded": "Stato rapido caricato",
   "quit": "Esci",

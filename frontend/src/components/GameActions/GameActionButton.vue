@@ -51,7 +51,7 @@ import { GAME_ACTIONS_KEY, useGameActions } from "@/composables/useGameActions";
 import { isRommateDesktop } from "@/services/desktopServer";
 import { useNativeDownloadsStore } from "@/stores/nativeDownloads";
 import type { SimpleRom } from "@/stores/roms";
-import { romStatusMap } from "@/utils";
+import { getNativeDownloadFileName, romStatusMap } from "@/utils";
 import { opensInNewContext } from "@/utils/mouseGestures";
 import { RDivider, RIcon, RMenu, RMenuItem, RTooltip } from "@/lib";
 import {
@@ -70,6 +70,7 @@ const { t } = useI18n();
 
 export type GameAction =
   | "play"
+  | "open-directory"
   | "stream"
   | "join"
   | "download"
@@ -101,6 +102,8 @@ interface Props {
    */
   variant?: "glass" | "surface" | "emphasized" | "brand" | "bare";
   withLabel?: boolean;
+  /** Download action: keep the local RetroArch action icon-only. */
+  retroArchIconOnly?: boolean;
   /**
    * Status-only: when several status states are active, the button
    * stretches to show every icon. `horizontal` lays them in a row
@@ -127,6 +130,7 @@ const props = withDefaults(defineProps<Props>(), {
   size: "default",
   variant: "glass",
   withLabel: false,
+  retroArchIconOnly: false,
   orientation: "horizontal",
   withMetrics: false,
   link: false,
@@ -146,7 +150,8 @@ const sharedActions = inject(GAME_ACTIONS_KEY, null);
 const actions = sharedActions ?? useGameActions(() => romRef.value);
 const nativeDownloads = useNativeDownloadsStore();
 const nativeFileKey = computed(
-  () => `${props.rom.platform_fs_slug}/${props.rom.fs_name}`,
+  () =>
+    `${props.rom.platform_fs_slug}/${getNativeDownloadFileName(props.rom)}`,
 );
 const activeDownload = computed(
   () => nativeDownloads.downloads[nativeFileKey.value] ?? null,
@@ -221,6 +226,7 @@ type Preset = {
   /** Renders an <img> in place of the mdi glyph (e.g. the Flashpoint logo). */
   image?: string;
   forceLabel?: boolean;
+  hideLabel?: boolean;
   disabled?: boolean;
 };
 
@@ -232,6 +238,15 @@ function sizeIsSmall(value: Props["size"]): boolean {
 // aria labels, different click handlers. Written as an if-chain instead
 // of a switch so the linter can see every path returns.
 const preset = computed<Preset>(() => {
+  if (props.action === "open-directory") {
+    return {
+      icon: "mdi-folder-open-outline",
+      label: t("rom.open-folder-location"),
+      activeIcon: null,
+      onClick: () => void actions.openDownloadDirectory(),
+      active: false,
+    };
+  }
   if (props.action === "play") {
     return {
       icon: "mdi-play",
@@ -264,11 +279,11 @@ const preset = computed<Preset>(() => {
       return {
         icon: "mdi-play",
         image: "/assets/retroarch.svg",
-        label: t("play.play-native"),
+        label: t("play.play-with-retroarch"),
         activeIcon: null,
         onClick: () => void actions.playDownloadedLocally(),
         active: false,
-        forceLabel: true,
+        hideLabel: props.retroArchIconOnly,
         disabled: actions.retroarchLaunchPending.value,
       };
     }
@@ -389,7 +404,9 @@ const preset = computed<Preset>(() => {
 });
 
 const showLabel = computed(
-  () => props.withLabel || preset.value.forceLabel === true,
+  () =>
+    preset.value.hideLabel !== true &&
+    (props.withLabel || preset.value.forceLabel === true),
 );
 const displayedIcon = computed(
   () => (preset.value.active && preset.value.activeIcon) || preset.value.icon,

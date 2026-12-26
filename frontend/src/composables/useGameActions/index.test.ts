@@ -152,6 +152,8 @@ vi.mock("@/utils", async () => {
     "@/utils/downloadPath",
   );
   return {
+    getDownloadFileName: actual.getDownloadFileName,
+    getNativeDownloadFileName: actual.getNativeDownloadFileName,
     getDownloadLink: vi.fn(
       () => "http://romm.local/api/roms/1/content/game.zip",
     ),
@@ -771,6 +773,21 @@ describe("useGameActions.play — launch confirmation", () => {
     expect(useGameActions(() => romWithStatus()).canPlayLocally.value).toBe(
       true,
     );
+  });
+
+  it("offers Open directory instead of local play for desktop multi-file ROMs", () => {
+    desktop.value = true;
+    const rom = romFixture({
+      ...romWithStatus(),
+      has_multiple_files: true,
+    });
+    nativeDownloadsState.localFiles["snes/Chrono Trigger.sfc.zip"] = true;
+    const actions = useGameActions(() => rom);
+
+    expect(actions.canPlayLocally.value).toBe(false);
+    expect(actions.canOpenRomDirectory.value).toBe(true);
+    expect(actions.canInstallLocally.value).toBe(false);
+    expect(actions.canShowDownloadAction.value).toBe(false);
   });
 
   it("offers neither streaming nor download without a file behind the rom", () => {

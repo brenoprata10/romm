@@ -33,6 +33,7 @@ const hasPrimaryActions = computed(
     actions.canPlayStream.value ||
     actions.canJoinStream.value ||
     actions.canDownload.value ||
+    actions.canOpenRomDirectory.value ||
     actions.canOpenDownloadDirectory.value ||
     actions.downloadFormats.value.length > 0 ||
     actions.canInstallOnDevice.value ||
@@ -55,7 +56,13 @@ function run(fn: () => void | Promise<void>) {
 <template>
   <!-- Primary actions -->
   <RMenuItem
-    v-if="actions.canPlayLocally.value"
+    v-if="actions.canOpenRomDirectory.value"
+    :label="t('rom.open-folder-location')"
+    icon="mdi-folder-open-outline"
+    @click="run(actions.openDownloadDirectory)"
+  />
+  <RMenuItem
+    v-else-if="actions.canPlayLocally.value"
     :label="t('rom.play')"
     icon="mdi-play"
     @click="run(() => actions.play('local'))"
@@ -74,7 +81,7 @@ function run(fn: () => void | Promise<void>) {
   />
   <RMenuItem
     v-if="
-      actions.canDownload.value &&
+      actions.canShowDownloadAction.value &&
       !(actions.canInstallLocally.value && !actions.isLocalRomDownloaded.value)
     "
     :label="downloadActionLabel"
@@ -82,7 +89,10 @@ function run(fn: () => void | Promise<void>) {
     @click="run(actions.download)"
   />
   <RMenuItem
-    v-if="actions.canOpenDownloadDirectory.value"
+    v-if="
+      actions.canOpenDownloadDirectory.value &&
+      !actions.canOpenRomDirectory.value
+    "
     :label="t('rom.open-folder-location')"
     icon="mdi-folder-open-outline"
     @click="run(actions.openDownloadDirectory)"

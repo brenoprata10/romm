@@ -109,6 +109,7 @@ beforeEach(() => {
   nativeDownloadState.downloads = {};
   nativeDownloadState.checkLocalFile.mockReset();
   nativeDownloadState.cancelDownload.mockReset().mockResolvedValue();
+  openDownloadDirectory.mockReset();
   playDownloadedLocally.mockReset();
   retroarchLaunchPending.value = false;
 });
@@ -253,17 +254,34 @@ describe("GameActionButton: launch links", () => {
     );
   });
 
-  it("replaces the download action with local RetroArch play when present", () => {
+  it("shows an icon-only RetroArch play action with a descriptive tooltip", () => {
     desktop.value = true;
     nativeDownloadState.localFiles["/Game"] = true;
-    const wrapper = mountBtn({ action: "download" });
+    const wrapper = mountBtn({
+      action: "download",
+      withLabel: true,
+      retroArchIconOnly: true,
+    });
     const button = wrapper.get("button.r-game-btn");
 
-    expect(button.attributes("aria-label")).toBe("play.play-native");
+    expect(button.attributes("aria-label")).toBe("play.play-with-retroarch");
     expect(button.get("img").attributes("src")).toBe("/assets/retroarch.svg");
-    expect(button.text()).toBe("play.play-native");
+    expect(button.find(".r-game-btn__label").exists()).toBe(false);
+    expect(wrapper.get("r-tooltip-stub").attributes("text")).toBe(
+      "play.play-with-retroarch",
+    );
     click(button.element);
     expect(playDownloadedLocally).toHaveBeenCalledOnce();
+  });
+
+  it("shows the RetroArch label when icon-only mode is disabled", () => {
+    desktop.value = true;
+    nativeDownloadState.localFiles["/Game"] = true;
+    const wrapper = mountBtn({ action: "download", withLabel: true });
+
+    expect(wrapper.get(".r-game-btn__label").text()).toBe(
+      "play.play-with-retroarch",
+    );
   });
 
   it("disables local RetroArch play while another game is launching", () => {
@@ -297,7 +315,7 @@ describe("GameActionButton: launch links", () => {
 
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
     expect(wrapper.get("button.r-game-btn").attributes("aria-label")).toBe(
-      "play.play-native",
+      "play.play-with-retroarch",
     );
   });
 
@@ -327,5 +345,15 @@ describe("GameActionButton: launch links", () => {
     mountBtn({ action: "download" });
 
     expect(nativeDownloadState.checkLocalFile).toHaveBeenCalledOnce();
+  });
+});
+
+describe("GameActionButton: directory action", () => {
+  it("opens the download directory", () => {
+    const wrapper = mountBtn({ action: "open-directory" });
+
+    click(wrapper.get("button.r-game-btn").element);
+
+    expect(openDownloadDirectory).toHaveBeenCalledOnce();
   });
 });

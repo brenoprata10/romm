@@ -34,8 +34,10 @@ import type { DetailedRom, SimpleRom } from "@/stores/roms";
 import type { Events } from "@/types/emitter";
 import type { PlayingStatus } from "@/utils";
 import {
+  getDownloadFileName,
   getDownloadLink,
   getDownloadPath,
+  getNativeDownloadFileName,
   getSoleRomFile,
   isNintendoDSRom,
 } from "@/utils";
@@ -132,13 +134,13 @@ export function useGameActions(
       canPlayRuffle.value,
   );
 
-  // Whether the Play button has a play page to open. The desktop shell's own
-  // emulator is offered from that page alongside the in-browser core, so a
-  // platform only the shell can run still needs the button.
-  const canPlayLocally = computed(
-    () => canPlayInBrowser.value || canPlayNative.value,
-  );
-
+  // Whether the ROM can open a play page. Multi-file games use the local
+  // directory action in the desktop shell until native boot is supported.
+  const canPlayLocally = computed(() => {
+    const rom = getRom();
+    if (isRommateDesktop() && rom?.has_multiple_files) return false;
+    return canPlayInBrowser.value || canPlayNative.value;
+  });
   // Download, the copied link and the QR code all resolve to the download
   // endpoint, which has nothing to serve without a file behind the rom.
   const canDownload = computed(() => Boolean(getRom()?.has_file_on_disk));
@@ -146,12 +148,17 @@ export function useGameActions(
   const canInstallLocally = computed(() => {
     const rom = getRom();
     return Boolean(
-      isRommateDesktop() && rom && canPlayWithRetroArch(rom.platform_slug),
+      isRommateDesktop() &&
+        rom &&
+        !rom.has_multiple_files &&
+        canPlayWithRetroArch(rom.platform_slug),
     );
   });
   const localDownloadKey = computed(() => {
     const rom = getRom();
-    return rom ? `${rom.platform_fs_slug}/${rom.fs_name}` : null;
+    return rom
+      ? `${rom.platform_fs_slug}/${getNativeDownloadFileName(rom)}`
+      : null;
   });
   const isLocalRomDownloaded = computed(() => {
     const key = localDownloadKey.value;
@@ -159,6 +166,17 @@ export function useGameActions(
       isRommateDesktop() && key && nativeDownloads.localFiles[key] === true,
     );
   });
+  const canOpenRomDirectory = computed(() => {
+    const rom = getRom();
+    return Boolean(
+      isRommateDesktop() &&
+        rom?.has_multiple_files &&
+        isLocalRomDownloaded.value,
+    );
+  });
+  const canShowDownloadAction = computed(
+    () => canDownload.value && !canOpenRomDirectory.value,
+  );
   const canOpenDownloadDirectory = computed(
     () => isLocalRomDownloaded.value,
   );
@@ -584,7 +602,7 @@ export function useGameActions(
       return;
     }
 
-    clickLink(getDownloadPath({ rom }), rom.fs_name);
+    clickLink(getDownloadPath({ rom }), getDownloadFileName(rom));
   }
 
   async function openDownloadDirectory() {
@@ -836,6 +854,7 @@ export function useGameActions(
     canOpenInFlashpoint,
     canOpenInSteam,
     canDownload,
+    canShowDownloadAction,
     canInstallLocally,
     isLocalRomDownloaded,
     canOpenDownloadDirectory,
@@ -846,6 +865,7 @@ export function useGameActions(
     canPlay,
     canPlayStream,
     canPlayLocally,
+    canOpenRomDirectory,
     streamLabel,
     streamActionLabel,
     canJoinStream,

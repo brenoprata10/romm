@@ -168,6 +168,7 @@
   "play-native": "Грати на цьому пристрої",
   "play-native-in": "Грати у {emulator}",
   "play-on": "Транслювати через {label}",
+  "play-with-retroarch": "Грати з RetroArch",
   "powered-by": "Працює на",
   "quick-state-loaded": "Завантажено швидкий стан",
   "quit": "Вийти",

@@ -168,6 +168,7 @@
   "play-native": "このデバイスでプレイ",
   "play-native-in": "{emulator} でプレイ",
   "play-on": "{label} でストリーミング",
+  "play-with-retroarch": "RetroArchでプレイ",
   "powered-by": "提供:",
   "quick-state-loaded": "クイックステートをロードしました",
   "quit": "終了",

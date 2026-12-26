@@ -63,7 +63,15 @@ useGridNav(rootEl, {
 <template>
   <div ref="rootEl" class="game-actions">
     <GameActionButton
-      v-if="actions.canPlayLocally.value"
+      v-if="actions.canOpenRomDirectory.value"
+      :rom="rom"
+      action="open-directory"
+      :size="btnSize"
+      variant="emphasized"
+      with-label
+    />
+    <GameActionButton
+      v-else-if="actions.canPlayLocally.value"
       :rom="rom"
       action="play"
       :size="btnSize"
@@ -92,12 +100,13 @@ useGridNav(rootEl, {
     />
     <div v-if="actions.canPlay.value" class="game-actions__break" />
     <GameActionButton
-      v-if="actions.canDownload.value"
+      v-if="actions.canShowDownloadAction.value"
       :rom="rom"
       action="download"
       :size="btnSize"
       variant="emphasized"
       with-label
+      :retro-arch-icon-only="actions.canPlayLocally.value"
     />
     <RButton
       v-if="actions.canDeleteLocalDownload.value"

@@ -3,6 +3,7 @@ import {
   getDownloadFileName,
   getDownloadLink,
   getDownloadPath,
+  getNativeDownloadFileName,
   getSoleRomFile,
 } from "./downloadPath";
 import { romFileFixture, romFixture } from "./rom.fixtures";
@@ -177,16 +178,37 @@ describe("getDownloadFileName", () => {
     const rom = romFixture({
       fs_name: "Final Fantasy VII",
       has_multiple_files: true,
-      files: [
-        romFileFixture({ id: 1, file_name: "disc1.chd" }),
-        romFileFixture({ id: 2, file_name: "disc2.chd" }),
-      ],
     });
     expect(getDownloadFileName(rom)).toBe("Final Fantasy VII.zip");
   });
 
   it("falls back to the rom name when nothing is on disk", () => {
     expect(getDownloadFileName(romFixture({ fs_name: "Ghost" }))).toBe("Ghost");
+  });
+});
+
+describe("getNativeDownloadFileName", () => {
+  it("adds the ZIP extension for multi-file downloads", () => {
+    expect(
+      getNativeDownloadFileName(
+        romFixture({
+          fs_name: "Final Fantasy VII",
+          has_multiple_files: true,
+        }),
+      ),
+    ).toBe("Final Fantasy VII.zip");
+  });
+
+  it("keeps the ROM filesystem name for single-file downloads", () => {
+    expect(
+      getNativeDownloadFileName(
+        romFixture({
+          fs_name: "Art Of Fighting",
+          has_nested_single_file: true,
+          files: [romFileFixture({ file_name: "aof.zip" })],
+        }),
+      ),
+    ).toBe("Art Of Fighting");
   });
 });
 
