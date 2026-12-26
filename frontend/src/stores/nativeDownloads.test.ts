@@ -15,7 +15,8 @@ const isNativeRomDownloaded = vi.fn(
     Promise.resolve(false),
 );
 const deleteNativeRom = vi.fn(
-  (_fileName: string, _platformSlug: string) => Promise.resolve(),
+  (_fileName: string, _platformSlug: string, _isMultiFile: boolean) =>
+    Promise.resolve(),
 );
 const cancelNativeRomDownload = vi.fn((_id: string) => Promise.resolve());
 const startNativeRomDownload = vi.fn(
@@ -114,6 +115,7 @@ describe("native ROM downloads", () => {
     expect(deleteNativeRom).toHaveBeenCalledWith(
       "Final Fantasy VII.zip",
       "snes",
+      true,
     );
   });
 
@@ -277,7 +279,7 @@ describe("native ROM downloads", () => {
 
     await store.deleteLocalRom(rom());
 
-    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes");
+    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes", false);
     expect(store.localFiles["snes/game.sfc"]).toBe(false);
     expect(listNativeDownloadedRoms).toHaveBeenCalledOnce();
   });
@@ -324,7 +326,7 @@ describe("native ROM downloads", () => {
 
     await store.deleteLocalRom(game);
 
-    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes");
+    expect(deleteNativeRom).toHaveBeenCalledWith("game.sfc", "snes", false);
     expect(store.localFiles["snes/game.sfc"]).toBe(false);
   });
 

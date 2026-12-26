@@ -85,12 +85,21 @@ describe("Tauri ROM downloads", () => {
     );
   });
 
-  it("deletes only the local ROM path through the Tauri command", async () => {
+  it("deletes a single-file ROM through the Tauri command", async () => {
     await deleteNativeRom("game.sfc", "snes");
 
     expect(harness.invoke).toHaveBeenCalledWith(
       "command_delete_downloaded_rom",
-      { fileName: "game.sfc", platformSlug: "snes" },
+      { fileName: "game.sfc", platformSlug: "snes", isMultiFile: false },
+    );
+  });
+
+  it("marks multi-file ROM deletions so extracted directories are removed", async () => {
+    await deleteNativeRom("game.zip", "gamecube", true);
+
+    expect(harness.invoke).toHaveBeenCalledWith(
+      "command_delete_downloaded_rom",
+      { fileName: "game.zip", platformSlug: "gamecube", isMultiFile: true },
     );
   });
 

@@ -310,7 +310,11 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       throw new Error("Cannot delete a ROM while it is downloading.");
     }
 
-    await deleteNativeRom(getNativeDownloadFileName(rom), rom.platform_fs_slug);
+    await deleteNativeRom(
+      getNativeDownloadFileName(rom),
+      rom.platform_fs_slug,
+      rom.has_multiple_files || (rom.files?.length ?? 0) > 1,
+    );
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
     void refreshInstalledRoms();

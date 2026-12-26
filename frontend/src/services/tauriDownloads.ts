@@ -53,10 +53,12 @@ export async function cancelNativeDownloadedRomScan(
 export async function deleteNativeRom(
   fileName: string,
   platformSlug: string,
+  isMultiFile = false,
 ): Promise<void> {
   await invoke<void>("command_delete_downloaded_rom", {
     fileName,
     platformSlug,
+    isMultiFile,
   });
 }
 
