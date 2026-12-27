@@ -31,16 +31,21 @@ const listNativeDownloadedRoms = vi.fn<
 >(() => Promise.resolve([]));
 const cancelNativeDownloadedRomScan = vi.fn(() => Promise.resolve());
 const getRoms = vi.fn();
+const getRomSimple = vi.fn();
+const FNV1A_32_OFFSET_BASIS = 0x811c9dc5;
+const FNV1A_32_PRIME = 0x01000193;
+const HEXADECIMAL_RADIX = 16;
 
 vi.mock("@/services/desktopServer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/desktopServer")>()),
+  getRommTarget: () => "https://romm.example",
   isRommateDesktop: () => desktop.value,
 }));
 vi.mock("@/services/desktopNotifications", () => ({
   notifyRomDownloadCompleted,
 }));
 vi.mock("@/services/api/rom", () => ({
-  default: { getRoms },
+  default: { getRoms, getRomSimple },
 }));
 vi.mock("@/services/desktopDownloadProgress", () => ({
   setDesktopDownloadProgress,
@@ -67,9 +72,33 @@ function rom(overrides: Partial<SimpleRom> = {}): SimpleRom {
   });
 }
 
+function getPersistedDownloadsStorageKey(serverAddress: string): string {
+  let hashValue = FNV1A_32_OFFSET_BASIS;
+  for (
+    let characterIndex = 0;
+    characterIndex < serverAddress.length;
+    characterIndex += 1
+  ) {
+    hashValue = Math.imul(
+      hashValue ^ serverAddress.charCodeAt(characterIndex),
+      FNV1A_32_PRIME,
+    );
+  }
+  const serverAddressHash = (hashValue >>> 0).toString(HEXADECIMAL_RADIX);
+  return `rommate.native-downloads.v1.${serverAddressHash}`;
+}
+
+function persistJobs(jobs: Array<{ id: string; romId: number; order: number }>) {
+  localStorage.setItem(
+    getPersistedDownloadsStorageKey("https://romm.example"),
+    JSON.stringify({ version: 1, jobs }),
+  );
+}
+
 describe("native ROM downloads", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    localStorage.clear();
     desktop.value = true;
     notifyRomDownloadCompleted.mockReset();
     setDesktopDownloadProgress.mockReset().mockResolvedValue(undefined);
@@ -80,6 +109,9 @@ describe("native ROM downloads", () => {
     listNativeDownloadedRoms.mockReset().mockResolvedValue([]);
     cancelNativeDownloadedRomScan.mockReset().mockResolvedValue();
     getRoms.mockReset().mockResolvedValue({ data: { items: [] } });
+    getRomSimple.mockReset().mockImplementation(({ romId }) =>
+      Promise.resolve({ data: rom({ id: romId }) }),
+    );
   });
 
   it("checks and remembers whether the ROM is already local", async () => {
@@ -458,6 +490,13 @@ describe("native ROM downloads", () => {
     expect(ids.every(Boolean)).toBe(true);
     expect(store.downloads["snes/fourth.sfc"]?.event).toBe("waiting");
     expect(emitters).toHaveLength(3);
+    expect(
+      JSON.parse(
+        localStorage.getItem(
+          getPersistedDownloadsStorageKey("https://romm.example"),
+        ) ?? "{}",
+      ).jobs,
+    ).toHaveLength(4);
 
     emitters[0]?.({ event: "finished", id: ids[0]! });
     await expect(pending[0]).resolves.toBeUndefined();
@@ -474,6 +513,57 @@ describe("native ROM downloads", () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it("restores waiting downloads in order after cancelling the old native jobs", async () => {
+    persistJobs([
+      { id: "old-4", romId: 10, order: 4 },
+      { id: "old-2", romId: 8, order: 2 },
+      { id: "old-1", romId: 7, order: 1 },
+      { id: "old-3", romId: 9, order: 3 },
+    ]);
+    getRomSimple.mockImplementation(({ romId }: { romId: number }) =>
+      Promise.resolve({
+        data: rom({ id: romId, fs_name: `game-${romId}.sfc` }),
+      }),
+    );
+
+    const store = useNativeDownloadsStore();
+    await store.restorePendingDownloads();
+
+    expect(cancelNativeRomDownload.mock.calls.map(([id]) => id)).toEqual([
+      "old-1",
+      "old-2",
+      "old-3",
+      "old-4",
+    ]);
+    await vi.waitFor(() =>
+      expect(startNativeRomDownload).toHaveBeenCalledTimes(3),
+    );
+    expect(store.downloads["snes/game-10.sfc"]?.event).toBe("waiting");
+    const persisted = JSON.parse(
+      localStorage.getItem(
+        getPersistedDownloadsStorageKey("https://romm.example"),
+      ) ?? "{}",
+    ) as { jobs: Array<{ romId: number }> };
+    expect(persisted.jobs.map(({ romId }) => romId)).toEqual([7, 8, 9, 10]);
+  });
+
+  it("drops restored jobs that completed before the page returned", async () => {
+    persistJobs([{ id: "old-1", romId: 7, order: 1 }]);
+    isNativeRomDownloaded.mockResolvedValue(true);
+    getRomSimple.mockResolvedValue({ data: rom() });
+
+    const store = useNativeDownloadsStore();
+    await store.restorePendingDownloads();
+
+    expect(startNativeRomDownload).not.toHaveBeenCalled();
+    expect(store.localFiles["snes/game.sfc"]).toBe(true);
+    expect(
+      localStorage.getItem(
+        getPersistedDownloadsStorageKey("https://romm.example"),
+      ),
+    ).toBeNull();
   });
 
   it("clears failed downloads and rejects with the native error", async () => {
@@ -497,7 +587,7 @@ describe("native ROM downloads", () => {
     expect(notifyRomDownloadCompleted).not.toHaveBeenCalled();
   });
 
-  it("waits until the native stream starts before cancelling", async () => {
+  it("cancels a native job even while its status is waiting", async () => {
     let emit: ((event: NativeDownloadEvent) => void) | undefined;
     startNativeRomDownload.mockImplementation((_id, _romId, onEvent) => {
       emit = onEvent;
@@ -513,10 +603,14 @@ describe("native ROM downloads", () => {
     expect(id).toBeTruthy();
 
     await store.cancelDownload(id!);
-    expect(cancelNativeRomDownload).not.toHaveBeenCalled();
+    expect(cancelNativeRomDownload).toHaveBeenCalledWith(id);
+    expect(
+      localStorage.getItem(
+        getPersistedDownloadsStorageKey("https://romm.example"),
+      ),
+    ).toBeNull();
 
     emit?.({ event: "started", id: id! });
-    expect(cancelNativeRomDownload).toHaveBeenCalledWith(id);
 
     emit?.({ event: "cancelled", id: id! });
     await expect(pending).resolves.toBeUndefined();

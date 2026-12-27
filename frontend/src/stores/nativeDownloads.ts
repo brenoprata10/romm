@@ -1,8 +1,12 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { isRommateDesktop } from "@/services/desktopServer";
+import {
+  getRommTarget,
+  isRommateDesktop,
+} from "@/services/desktopServer";
 import { setDesktopDownloadProgress } from "@/services/desktopDownloadProgress";
 import { notifyRomDownloadCompleted } from "@/services/desktopNotifications";
+import romApi from "@/services/api/rom";
 import {
   getInstalledRomQuery,
   resolveInstalledRomFiles,
@@ -34,6 +38,21 @@ const LOCAL_FILE_CACHE_MS = 30_000;
 export const INSTALLED_ROMS_LIMIT = 15;
 const INSTALLED_ROM_SCAN_INTERVAL_MS = 10 * 60 * 1000;
 const MAX_CONCURRENT_DOWNLOADS = 3;
+const PERSISTED_DOWNLOADS_STORAGE_KEY = "rommate.native-downloads.v1";
+const FNV1A_32_OFFSET_BASIS = 0x811c9dc5;
+const FNV1A_32_PRIME = 0x01000193;
+const HEXADECIMAL_RADIX = 16;
+
+interface PersistedDownload {
+  id: string;
+  romId: number;
+  order: number;
+}
+
+interface PersistedDownloads {
+  version: 1;
+  jobs: PersistedDownload[];
+}
 
 interface QueuedDownload {
   id: string;
@@ -84,6 +103,130 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
   let scanTimer: ReturnType<typeof setInterval> | null = null;
   let lastInventorySignature: string | null = null;
   let nextDownloadId = 0;
+  let restorePromise: Promise<void> | null = null;
+
+  function hashServerAddress(serverAddress: string): string {
+    let hashValue = FNV1A_32_OFFSET_BASIS;
+    for (
+      let characterIndex = 0;
+      characterIndex < serverAddress.length;
+      characterIndex += 1
+    ) {
+      hashValue = Math.imul(
+        hashValue ^ serverAddress.charCodeAt(characterIndex),
+        FNV1A_32_PRIME,
+      );
+    }
+    return (hashValue >>> 0).toString(HEXADECIMAL_RADIX);
+  }
+
+  function getPersistedDownloadsStorageKey(): string {
+    const serverAddress = getRommTarget() ?? "";
+    const serverAddressHash = hashServerAddress(serverAddress);
+    return `${PERSISTED_DOWNLOADS_STORAGE_KEY}.${serverAddressHash}`;
+  }
+
+  function readPersistedDownloads(): PersistedDownload[] {
+    // eslint-disable-next-line romm/no-unscoped-local-storage
+    if (!isRommateDesktop() || typeof localStorage === "undefined") return [];
+
+    try {
+      // eslint-disable-next-line romm/no-unscoped-local-storage
+      const raw = localStorage.getItem(getPersistedDownloadsStorageKey());
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as Partial<PersistedDownloads>;
+      if (parsed.version !== 1 || !Array.isArray(parsed.jobs)) return [];
+
+      return parsed.jobs
+        .filter(
+          (job): job is PersistedDownload =>
+            typeof job === "object" &&
+            job !== null &&
+            typeof job.id === "string" &&
+            Number.isInteger(job.romId) &&
+            Number.isInteger(job.order),
+        )
+        .sort((left, right) => left.order - right.order);
+    } catch {
+      return [];
+    }
+  }
+
+  /* eslint-disable romm/no-unscoped-local-storage */
+  function persistPendingDownloads(): void {
+    if (!isRommateDesktop() || typeof localStorage === "undefined") return;
+
+    const storageKey = getPersistedDownloadsStorageKey();
+    const jobs = Object.values(downloads.value)
+      .filter(
+        (download) =>
+          download.event !== "finished" &&
+          !pendingCancellations.has(download.id),
+      )
+      .map((download) => ({
+        id: download.id,
+        romId: download.rom.id,
+        order: downloadOrder.get(download.id) ?? Number.MAX_SAFE_INTEGER,
+      }))
+      .sort((left, right) => left.order - right.order);
+
+    try {
+      if (jobs.length === 0) {
+        localStorage.removeItem(storageKey);
+      } else {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ version: 1, jobs } satisfies PersistedDownloads),
+        );
+      }
+    } catch (error) {
+      console.error("[download] Could not persist pending downloads.", error);
+    }
+  }
+  /* eslint-enable romm/no-unscoped-local-storage */
+
+  async function restorePendingDownloads(): Promise<void> {
+    if (!isRommateDesktop()) return;
+    if (restorePromise) return restorePromise;
+
+    const jobs = readPersistedDownloads();
+    if (jobs.length === 0) return;
+
+    restorePromise = (async () => {
+      // Rust downloads can outlive a webview reload, so stop them before requeueing the same ROMs.
+      const cancellations = await Promise.allSettled(
+        jobs.map(({ id }) => cancelNativeRomDownload(id)),
+      );
+      const cancellationFailure = cancellations.find(
+        (result) => result.status === "rejected",
+      );
+      if (cancellationFailure?.status === "rejected") {
+        throw cancellationFailure.reason;
+      }
+
+      const responses = await Promise.all(
+        jobs.map(({ romId }) => romApi.getRomSimple({ romId })),
+      );
+      const roms = responses.map(({ data }) => data);
+      const alreadyDownloaded = await Promise.all(
+        roms.map((rom) => checkLocalFile(rom, true)),
+      );
+
+      roms.forEach((rom, index) => {
+        if (!alreadyDownloaded[index]) {
+          void startDownload(rom).catch((error: unknown) => {
+            console.error("[download] Could not restart a pending ROM.", error);
+          });
+        }
+      });
+      persistPendingDownloads();
+    })().catch((error: unknown) => {
+      restorePromise = null;
+      throw error;
+    });
+
+    return restorePromise;
+  }
 
   function updateNativeDownloadProgress(): void {
     const oldestDownload = Object.values(downloads.value)
@@ -178,6 +321,9 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
 
   function startInstalledRomPolling(): void {
     if (!isRommateDesktop() || scanTimer) return;
+    void restorePendingDownloads().catch(() => {
+      console.error("[download] Could not restore pending ROM downloads.");
+    });
     void refreshInstalledRoms();
     scanTimer = setInterval(
       () => void refreshInstalledRoms(),
@@ -263,6 +409,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
         );
       }
       downloadOrder.delete(event.id);
+      persistPendingDownloads();
       localFiles.value[key] = true;
       localFileCheckedAt.value[key] = Date.now();
       void refreshInstalledRoms();
@@ -273,6 +420,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
 
     delete downloads.value[key];
     downloadOrder.delete(event.id);
+    persistPendingDownloads();
     localFiles.value[key] = false;
     localFileCheckedAt.value[key] = Date.now();
     void refreshInstalledRoms();
@@ -280,13 +428,12 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     releaseDownloadSlot(event.id);
   }
 
-  function downloadRom(rom: SimpleRom): Promise<void> {
+  async function downloadRom(rom: SimpleRom): Promise<void> {
     if (!isRommateDesktop()) {
-      return Promise.reject(
-        new Error("Native ROM downloads are only available in Rommate."),
-      );
+      throw new Error("Native ROM downloads are only available in Rommate.");
     }
 
+    await restorePendingDownloads();
     const active = activeDownloads.get(fileKey(rom));
     if (active) return active;
     return startDownload(rom);
@@ -331,10 +478,15 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
         downloadQueue.splice(queueIndex, 1)[0]?.cancel();
         return Promise.resolve();
       }
-      pendingCancellations.add(id);
-      return Promise.resolve();
     }
-    return cancelNativeRomDownload(id);
+    if (pendingCancellations.has(id)) return Promise.resolve();
+    pendingCancellations.add(id);
+    persistPendingDownloads();
+    return cancelNativeRomDownload(id).catch((error: unknown) => {
+      pendingCancellations.delete(id);
+      persistPendingDownloads();
+      throw error;
+    });
   }
 
   function dismissDownload(id: string): void {
@@ -373,6 +525,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
       progress: 0,
       speed: 0,
     };
+    persistPendingDownloads();
     updateNativeDownloadProgress();
 
     let settled = false;
@@ -399,16 +552,6 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           speed: 0,
         };
         updateNativeDownloadProgress();
-        if (
-          event.event === "started" &&
-          pendingCancellations.delete(downloadId)
-        ) {
-          void cancelNativeRomDownload(downloadId).catch(() => {
-            console.error(
-              "[download] Could not cancel the native ROM download.",
-            );
-          });
-        }
         return;
       }
 
@@ -433,6 +576,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
 
       delete downloads.value[key];
       downloadOrder.delete(downloadId);
+      persistPendingDownloads();
       pendingCancellations.delete(downloadId);
       localFiles.value[key] = false;
       localFileCheckedAt.value[key] = Date.now();
@@ -449,6 +593,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
           if (settled) return;
           delete downloads.value[key];
           downloadOrder.delete(downloadId);
+          persistPendingDownloads();
           pendingCancellations.delete(downloadId);
           localFiles.value[key] = false;
           localFileCheckedAt.value[key] = Date.now();
@@ -496,6 +641,7 @@ export const useNativeDownloadsStore = defineStore("nativeDownloads", () => {
     refreshInstalledRoms,
     startInstalledRomPolling,
     stopInstalledRomPolling,
+    restorePendingDownloads,
     downloadRom,
     downloadRoms,
     deleteLocalRom,
