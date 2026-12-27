@@ -16,6 +16,7 @@ const CORES_BY_PLATFORM: Record<string, string[]> = {
   dreamcast: ["flycast"],
   ngc: ["dolphin"],
   gc: ["dolphin"],
+  wii: ["dolphin"],
   nds: ["melonds", "melondsds"],
   "3ds": ["citra"],
   psp: ["ppsspp"],

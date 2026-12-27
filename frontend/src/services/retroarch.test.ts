@@ -44,6 +44,7 @@ describe("downloaded ROM RetroArch launch", () => {
     expect(canPlayWithRetroArch("snes")).toBe(true);
     expect(canPlayWithRetroArch("dc")).toBe(true);
     expect(canPlayWithRetroArch("dreamcast")).toBe(true);
+    expect(canPlayWithRetroArch("wii")).toBe(true);
     expect(canPlayWithRetroArch("ps2")).toBe(true);
     expect(canPlayWithRetroArch("unknown-platform")).toBe(false);
   });
@@ -101,6 +102,24 @@ describe("downloaded ROM RetroArch launch", () => {
     expect(invoke).toHaveBeenCalledWith(
       "command_play_retroarch_game",
       expect.objectContaining({ core: "flycast" }),
+    );
+  });
+
+  it("selects the Dolphin core for Wii", async () => {
+    await playDownloadedRom(
+      {
+        ...ROM,
+        fs_name: "game.iso",
+        platform_fs_slug: "Wii",
+        platform_slug: "wii",
+      },
+      12,
+      false,
+    );
+
+    expect(invoke).toHaveBeenCalledWith(
+      "command_play_retroarch_game",
+      expect.objectContaining({ core: "dolphin" }),
     );
   });
 
