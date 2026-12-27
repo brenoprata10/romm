@@ -21,6 +21,7 @@ const CORES_BY_PLATFORM: Record<string, string[]> = {
   psp: ["ppsspp"],
   ps: ["pcsx_rearmed"],
   psx: ["pcsx_rearmed"],
+  ps2: ["lrps2"],
   megadrive: ["genesis_plus_gx", "genesis_plus_gx_wide"],
   genesis: ["genesis_plus_gx", "genesis_plus_gx_wide"],
 };

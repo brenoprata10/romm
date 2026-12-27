@@ -44,6 +44,7 @@ describe("downloaded ROM RetroArch launch", () => {
     expect(canPlayWithRetroArch("snes")).toBe(true);
     expect(canPlayWithRetroArch("dc")).toBe(true);
     expect(canPlayWithRetroArch("dreamcast")).toBe(true);
+    expect(canPlayWithRetroArch("ps2")).toBe(true);
     expect(canPlayWithRetroArch("unknown-platform")).toBe(false);
   });
 
@@ -100,6 +101,24 @@ describe("downloaded ROM RetroArch launch", () => {
     expect(invoke).toHaveBeenCalledWith(
       "command_play_retroarch_game",
       expect.objectContaining({ core: "flycast" }),
+    );
+  });
+
+  it("selects LRPS2 as the default core for PlayStation 2", async () => {
+    await playDownloadedRom(
+      {
+        ...ROM,
+        fs_name: "game.iso",
+        platform_fs_slug: "PlayStation 2",
+        platform_slug: "ps2",
+      },
+      12,
+      false,
+    );
+
+    expect(invoke).toHaveBeenCalledWith(
+      "command_play_retroarch_game",
+      expect.objectContaining({ core: "lrps2" }),
     );
   });
 
