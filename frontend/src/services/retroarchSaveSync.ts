@@ -9,6 +9,7 @@ import api from "@/services/api";
 import romApi from "@/services/api/rom";
 import saveApi, { AUTOSAVE_SLOT } from "@/services/api/save";
 import syncApi from "@/services/api/sync";
+import userApi from "@/services/api/user";
 import { getApiRequestPath } from "@/services/desktopServer";
 import { isSlotConflict, uploadArchivedSave } from "@/services/pending-asset";
 import snapshotApi from "@/islands/snapshots/api";
@@ -746,6 +747,17 @@ async function launchAndRecordPlay(
   return playSession;
 }
 
+async function syncRetroAchievementsAfterPlay(userId: number): Promise<void> {
+  await userApi
+    .refreshRetroAchievements({ id: userId, incremental: true })
+    .catch((error: unknown) => {
+      console.error(
+        "[RetroArch RetroAchievements sync] Could not refresh progression",
+        error,
+      );
+    });
+}
+
 /** Uploads only progress changed during play, preserving a raced local version. */
 async function syncSaveAfterPlay(
   session: SyncSession,
@@ -857,6 +869,7 @@ export async function syncRetroarchSaveAndPlay({
       recordPlaySession,
       progress,
     );
+    await syncRetroAchievementsAfterPlay(session.userId);
     const racedSave = await syncSaveAfterPlay(session, local, progress);
     if (racedSave) {
       // The next negotiation must not overlap the session that saw the 409.

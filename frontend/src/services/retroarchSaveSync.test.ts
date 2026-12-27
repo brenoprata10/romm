@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   downloadSave: vi.fn(),
   confirmDownloaded: vi.fn(),
   uploadSaves: vi.fn(),
+  refreshRetroAchievements: vi.fn(),
   getRom: vi.fn(),
   pushSnapshot: vi.fn(),
   uploadArchivedSave: vi.fn(),
@@ -33,6 +34,10 @@ vi.mock("@/services/api/sync", () => ({
     downloadSave: mocks.downloadSave,
     confirmDownloaded: mocks.confirmDownloaded,
   },
+}));
+
+vi.mock("@/services/api/user", () => ({
+  default: { refreshRetroAchievements: mocks.refreshRetroAchievements },
 }));
 
 vi.mock("@/services/api/save", () => ({
@@ -109,6 +114,7 @@ describe("RetroArch device save sync", () => {
     mocks.completeSession.mockReset().mockResolvedValue(undefined);
     mocks.downloadSave.mockReset();
     mocks.confirmDownloaded.mockReset().mockResolvedValue(undefined);
+    mocks.refreshRetroAchievements.mockReset().mockResolvedValue(undefined);
     mocks.uploadSaves
       .mockReset()
       .mockResolvedValue([{ status: "fulfilled", value: { id: 42 } }]);
@@ -180,7 +186,40 @@ describe("RetroArch device save sync", () => {
       operations_completed: 1,
       operations_failed: 0,
     });
+    expect(mocks.refreshRetroAchievements).toHaveBeenCalledWith({
+      id: 5,
+      incremental: true,
+    });
     expect(launchGame).toHaveBeenCalledOnce();
+  });
+
+  it("refreshes RetroAchievements after RetroArch exits and ignores refresh failures", async () => {
+    localFiles = [localSave([1]), localSave([1])];
+    const order: string[] = [];
+    const launchGame = vi.fn(() => {
+      order.push("closed");
+      return Promise.resolve();
+    });
+    mocks.refreshRetroAchievements.mockImplementationOnce(() => {
+      order.push("refresh");
+      return Promise.reject(new Error("sync unavailable"));
+    });
+
+    await expect(
+      syncRetroarchSaveAndPlay({
+        rom: ROM,
+        userId: 5,
+        emulator: "snes9x",
+        launch: launchGame,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(order).toEqual(["closed", "refresh"]);
+    expect(mocks.refreshRetroAchievements).toHaveBeenCalledWith({
+      id: 5,
+      incremental: true,
+    });
+    expect(mocks.completeSession).toHaveBeenCalledOnce();
   });
 
   it("downloads a cloud save before the first local launch", async () => {
