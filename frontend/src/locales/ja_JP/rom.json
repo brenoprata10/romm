@@ -219,6 +219,7 @@
   "local-file-delete-failed": "ローカルファイルを削除できませんでした。",
   "local-file-delete-success": "{name} をファイルシステムから削除しました。",
   "local-file-delete-title": "ローカルファイルを削除しますか？",
+  "local-file-uninstall": "アンインストール",
   "location": "場所",
   "location-copied": "場所をクリップボードにコピーしました。",
   "lock": "ロック",

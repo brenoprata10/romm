@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Не удалось удалить локальный файл.",
   "local-file-delete-success": "Файл {name} удалён из файловой системы.",
   "local-file-delete-title": "Удалить локальный файл?",
+  "local-file-uninstall": "Удалить с устройства",
   "location": "Расположение",
   "location-copied": "Расположение скопировано в буфер обмена.",
   "lock": "Заблокировать",

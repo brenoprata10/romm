@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Nie udało się usunąć pliku lokalnego.",
   "local-file-delete-success": "Plik {name} został usunięty z systemu plików.",
   "local-file-delete-title": "Usunąć plik lokalny?",
+  "local-file-uninstall": "Odinstaluj",
   "location": "Lokalizacja",
   "location-copied": "Skopiowano lokalizację do schowka.",
   "lock": "Zablokuj",

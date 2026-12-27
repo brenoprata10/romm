@@ -219,6 +219,7 @@
   "local-file-delete-failed": "로컬 파일을 삭제하지 못했습니다.",
   "local-file-delete-success": "{name}을(를) 파일 시스템에서 삭제했습니다.",
   "local-file-delete-title": "로컬 파일을 삭제할까요?",
+  "local-file-uninstall": "설치 제거",
   "location": "위치",
   "location-copied": "위치를 클립보드에 복사했습니다.",
   "lock": "잠금",

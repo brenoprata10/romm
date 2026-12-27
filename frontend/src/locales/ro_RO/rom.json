@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Fișierul local nu a putut fi șters.",
   "local-file-delete-success": "Fișierul {name} a fost șters din sistemul de fișiere.",
   "local-file-delete-title": "Ștergi fișierul local?",
+  "local-file-uninstall": "Dezinstalează",
   "location": "Locație",
   "location-copied": "Locație copiată în clipboard.",
   "lock": "Blochează",

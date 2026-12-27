@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Không thể xóa tệp cục bộ.",
   "local-file-delete-success": "Đã xóa {name} khỏi hệ thống tệp.",
   "local-file-delete-title": "Xóa tệp cục bộ?",
+  "local-file-uninstall": "Gỡ cài đặt",
   "location": "Vị trí",
   "location-copied": "Đã sao chép vị trí.",
   "lock": "Khóa",

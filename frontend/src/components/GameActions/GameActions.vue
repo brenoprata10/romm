@@ -17,7 +17,6 @@ import { METRICS } from "@/components/GameActions/metrics";
 import { useBreakpoint } from "@/composables/useBreakpoint";
 import { useGameActions } from "@/composables/useGameActions";
 import { useGridNav } from "@/composables/useGridNav";
-import { RButton } from "@/lib";
 import type { SimpleRom } from "@/stores/roms";
 
 defineOptions({ inheritAttrs: false });
@@ -36,12 +35,6 @@ const { smAndDown } = useBreakpoint();
 const btnSize = computed<"default" | "large">(() =>
   smAndDown.value ? "default" : "large",
 );
-const deleteButtonStyle = computed<Record<string, string>>(() => ({
-  width: btnSize.value === "large" ? "44px" : "40px",
-  height: btnSize.value === "large" ? "44px" : "40px",
-  "--r-button-icon-size": btnSize.value === "large" ? "22px" : "20px",
-}));
-
 // Single-row gamepad/keyboard nav across the action ribbon. The root is
 // itself the row; cells are every action button (`.r-game-btn`) plus
 // the right-side metrics (`.r-metric-btn`), skipping the layout
@@ -52,11 +45,7 @@ const rootEl = ref<HTMLElement | null>(null);
 useGridNav(rootEl, {
   getRows: () => (rootEl.value ? [rootEl.value] : []),
   getCells: (row) =>
-    Array.from(
-      row.querySelectorAll<HTMLElement>(
-        ".r-game-btn, .r-metric-btn, .game-actions__delete-local",
-      ),
-    ),
+    Array.from(row.querySelectorAll<HTMLElement>(".r-game-btn, .r-metric-btn")),
 });
 </script>
 
@@ -107,22 +96,6 @@ useGridNav(rootEl, {
       variant="emphasized"
       with-label
       :retro-arch-icon-only="actions.canPlayLocally.value"
-    />
-    <RButton
-      v-if="actions.canDeleteLocalDownload.value"
-      :size="btnSize"
-      variant="outlined"
-      color="error"
-      surface
-      :rounded="true"
-      icon="mdi-delete-outline"
-      :tooltip="t('rom.local-file-delete')"
-      :aria-label="t('rom.local-file-delete')"
-      :loading="actions.localDownloadDeletePending.value"
-      :disabled="actions.localDownloadDeletePending.value"
-      :style="deleteButtonStyle"
-      class="game-actions__delete-local"
-      @click="actions.deleteLocalDownload"
     />
     <GameActionButton
       v-if="actions.canDownload.value"

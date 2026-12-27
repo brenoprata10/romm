@@ -219,6 +219,7 @@
   "local-file-delete-failed": "حذف فایل محلی انجام نشد.",
   "local-file-delete-success": "{name} از سیستم فایل حذف شد.",
   "local-file-delete-title": "فایل محلی حذف شود؟",
+  "local-file-uninstall": "حذف نصب",
   "location": "مسیر",
   "location-copied": "مسیر در کلیپ‌بورد کپی شد.",
   "lock": "قفل",

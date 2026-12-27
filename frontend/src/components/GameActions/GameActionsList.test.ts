@@ -25,6 +25,8 @@ type Flags = {
   canOpenDownloadDirectory: boolean;
   canOpenRomDirectory: boolean;
   canInstallOnDevice: boolean;
+  canDeleteLocalDownload: boolean;
+  localDownloadDeletePending: boolean;
 };
 
 // Not flags: the Join and Stream items render these labels verbatim, so they
@@ -53,10 +55,13 @@ const defaultFlags: Flags = {
   isLocalRomDownloaded: false,
   canOpenDownloadDirectory: false,
   canOpenRomDirectory: false,
+  canDeleteLocalDownload: false,
+  localDownloadDeletePending: false,
 };
 const flags: Flags = { ...defaultFlags };
 
 const openDownloadDirectory = vi.fn();
+const deleteLocalDownload = vi.fn();
 
 vi.mock("@/composables/useGameActions", () => ({
   useGameActions: () =>
@@ -76,6 +81,7 @@ vi.mock("@/composables/useGameActions", () => ({
           if (prop === "joinActionLabel") return { value: joinActionLabel };
           if (prop === "streamActionLabel") return { value: streamActionLabel };
           if (prop === "openDownloadDirectory") return openDownloadDirectory;
+          if (prop === "deleteLocalDownload") return deleteLocalDownload;
           return vi.fn();
         },
       },
@@ -83,9 +89,18 @@ vi.mock("@/composables/useGameActions", () => ({
 }));
 
 const RMenuItem = {
-  props: ["label"],
+  props: {
+    label: { type: String, default: "" },
+    variant: { type: String, default: "default" },
+    disabled: { type: Boolean, default: false },
+  },
   emits: ["click"],
-  template: `<li class="item" @click="$emit('click')">{{ label }}</li>`,
+  template: `<li
+    class="item"
+    :class="variant ? 'item--' + variant : ''"
+    :aria-disabled="disabled ? 'true' : undefined"
+    @click="$emit('click')"
+  >{{ label }}</li>`,
 };
 const RDivider = { template: `<hr class="divider" />` };
 
@@ -96,6 +111,7 @@ function mountList(
 ) {
   Object.assign(flags, defaultFlags, overrides);
   openDownloadDirectory.mockReset();
+  deleteLocalDownload.mockReset();
   joinActionLabel = joinLabel;
   streamActionLabel = streamLabel;
   return mount(GameActionsList, {
@@ -213,6 +229,39 @@ describe("GameActionsList: permission gating", () => {
     expect(wrapper.find(".item, .divider").classes()).toContain("item");
     expect(wrapper.findAll(".divider")).toHaveLength(1);
     mountList({ canPlayLocally: true, canDownload: true });
+  });
+});
+
+describe("GameActionsList: local ROM deletion", () => {
+  it("offers local deletion as a danger action and invokes its confirmation flow", async () => {
+    const wrapper = mountList({ canDeleteLocalDownload: true });
+    const item = wrapper
+      .findAll(".item")
+      .find((candidate) => candidate.text() === "rom.local-file-uninstall");
+
+    expect(item?.classes()).toContain("item--danger");
+    await item?.trigger("click");
+
+    expect(deleteLocalDownload).toHaveBeenCalledOnce();
+    expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
+  it("disables local deletion while a delete is pending", () => {
+    const wrapper = mountList({
+      canDeleteLocalDownload: true,
+      localDownloadDeletePending: true,
+    });
+    const item = wrapper
+      .findAll(".item")
+      .find((candidate) => candidate.text() === "rom.local-file-uninstall");
+
+    expect(item?.attributes("aria-disabled")).toBe("true");
+  });
+
+  it("hides local deletion when there is no downloaded local file", () => {
+    const wrapper = mountList({ canDeleteLocalDownload: false });
+
+    expect(labels(wrapper)).not.toContain("rom.local-file-uninstall");
   });
 });
 

@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { h, onMounted } from "vue";
+import { h, onMounted, ref } from "vue";
 import ConfirmDialog from "@/components/shared/ConfirmDialog.vue";
-import GameActionButton from "@/components/GameActions/GameActionButton.vue";
 import { useConfirm } from "@/composables/useConfirm";
-import { RButton } from "@/lib";
-import { romFixture, romUserFixture } from "@/utils/rom.fixtures";
+import { RButton, RMenu, RMenuItem } from "@/lib";
 import { CONTRAST_TODO_PARAMETERS } from "@/utils/storyA11y";
 
 const meta = {
@@ -34,126 +32,45 @@ export const ConfirmationModal: Story = {
   }),
 };
 
-export const TrashButtonBetweenActions: Story = {
-  name: "Trash button between Play and Copy link",
+export const LocalFileActionInOverflowMenu: Story = {
+  name: "Local file action in overflow menu",
   render: () => ({
-    components: { ConfirmDialog, GameActionButton, RButton },
+    components: { ConfirmDialog, RButton, RMenu, RMenuItem },
     setup() {
-      const rom = romFixture({
-        platform_slug: "snes",
-        platform_fs_slug: "Nintendo Entertainment System",
-        platform_display_name: "Super Nintendo",
-        fs_name: "Super Mario World.sfc",
-        fs_size_bytes: 512_000,
-        has_file_on_disk: true,
-        rom_user: romUserFixture({ now_playing: true, backlogged: true }),
-      });
       const confirm = useConfirm();
       const requestDelete = () => {
         void confirm(confirmation);
       };
 
-      return { rom, requestDelete };
+      return { menuOpen: ref(true), requestDelete };
     },
     template: `
       <div style="
         box-sizing: border-box;
-        display: flex;
-        min-height: 100px;
+        display: grid;
+        min-height: 360px;
         width: 100%;
         align-items: center;
-        justify-content: flex-start;
-        flex-wrap: wrap;
-        padding: 22px;
-        gap: 10px;
+        justify-items: end;
+        padding: 48px;
         background:
           linear-gradient(110deg, #281f18, #302013 56%, #1e1720);
       ">
-        <RButton
-          size="large"
-          variant="flat"
-          rounded
-          prepend-icon="mdi-play"
-          style="
-            height: 44px;
-            padding: 0 24px;
-            border: 1px solid var(--r-color-overlay-emphasis-bg);
-            background: var(--r-color-overlay-emphasis-bg);
-            color: var(--r-color-overlay-emphasis-fg);
-            font-weight: var(--r-font-weight-semibold);
-          "
-        >
-          Play
-        </RButton>
-        <RButton
-          size="large"
-          variant="flat"
-          rounded
-          style="
-            height: 44px;
-            padding: 0 24px;
-            border: 1px solid var(--r-color-overlay-emphasis-bg);
-            background: var(--r-color-overlay-emphasis-bg);
-            color: var(--r-color-overlay-emphasis-fg);
-            font-weight: var(--r-font-weight-semibold);
-          "
-        >
-          <template #prepend>
-            <img
-              src="/assets/retroarch.svg"
-              alt=""
-              aria-hidden="true"
-              style="width: 22px; height: 22px; filter: brightness(0)"
+        <RMenu v-model="menuOpen" location="bottom end" width="260px">
+          <template #activator="{ props }">
+            <RButton
+              v-bind="props"
+              icon="mdi-dots-horizontal"
+              aria-label="More actions"
             />
           </template>
-          Play on this device
-        </RButton>
-        <RButton
-          size="large"
-          variant="outlined"
-          color="error"
-          surface
-          :rounded="true"
-          icon="mdi-delete-outline"
-          tooltip="Delete local file"
-          aria-label="Delete local file"
-          style="
-            width: 44px;
-            height: 44px;
-            --r-button-icon-size: 22px;
-          "
-          @click="requestDelete"
-        />
-        <GameActionButton
-          :rom="rom"
-          action="copy-link"
-          size="large"
-          variant="surface"
-        />
-        <GameActionButton
-          :rom="rom"
-          action="favorite"
-          size="large"
-          variant="surface"
-        />
-        <GameActionButton
-          :rom="rom"
-          action="collection"
-          size="large"
-          variant="surface"
-        />
-        <GameActionButton
-          :rom="rom"
-          action="status"
-          size="large"
-          variant="surface"
-        />
-        <GameActionButton
-          :rom="rom"
-          action="more"
-          size="large"
-          variant="surface"
-        />
+          <RMenuItem
+            label="Uninstall"
+            icon="mdi-download-off-outline"
+            variant="danger"
+            @click="requestDelete"
+          />
+        </RMenu>
         <ConfirmDialog />
       </div>
     `,

@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Не вдалося видалити локальний файл.",
   "local-file-delete-success": "Файл {name} видалено з файлової системи.",
   "local-file-delete-title": "Видалити локальний файл?",
+  "local-file-uninstall": "Деінсталювати",
   "location": "Адреса",
   "location-copied": "Адреса скопійована до буфера.",
   "lock": "Заблокувати",

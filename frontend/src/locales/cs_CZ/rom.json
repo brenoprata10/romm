@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Místní soubor se nepodařilo smazat.",
   "local-file-delete-success": "Soubor {name} byl odstraněn ze systému souborů.",
   "local-file-delete-title": "Smazat místní soubor?",
+  "local-file-uninstall": "Odinstalovat",
   "location": "Umístění",
   "location-copied": "Umístění zkopírováno do schránky.",
   "lock": "Zamknout",

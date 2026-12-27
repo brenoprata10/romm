@@ -186,9 +186,19 @@ function run(fn: () => void | Promise<void>) {
     @click="run(actions.edit)"
   />
 
-  <RDivider v-if="actions.canDelete.value" />
+  <RDivider
+    v-if="actions.canDelete.value || actions.canDeleteLocalDownload.value"
+  />
 
   <!-- Destructive -->
+  <RMenuItem
+    v-if="actions.canDeleteLocalDownload.value"
+    :label="t('rom.local-file-uninstall')"
+    icon="mdi-download-off-outline"
+    variant="danger"
+    :disabled="actions.localDownloadDeletePending.value"
+    @click="run(actions.deleteLocalDownload)"
+  />
   <RMenuItem
     v-if="actions.canDelete.value"
     :label="t('common.delete')"

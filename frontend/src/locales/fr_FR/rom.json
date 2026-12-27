@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Impossible de supprimer le fichier local.",
   "local-file-delete-success": "{name} a été supprimé du système de fichiers.",
   "local-file-delete-title": "Supprimer le fichier local ?",
+  "local-file-uninstall": "Désinstaller",
   "location": "Emplacement",
   "location-copied": "Emplacement copié dans le presse-papiers.",
   "lock": "Verrouiller",

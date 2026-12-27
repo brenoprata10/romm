@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Die lokale Datei konnte nicht gelöscht werden.",
   "local-file-delete-success": "{name} wurde aus dem Dateisystem gelöscht.",
   "local-file-delete-title": "Lokale Datei löschen?",
+  "local-file-uninstall": "Deinstallieren",
   "location": "Speicherort",
   "location-copied": "Speicherort in die Zwischenablage kopiert.",
   "lock": "Sperren",

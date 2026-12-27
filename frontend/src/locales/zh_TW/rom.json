@@ -219,6 +219,7 @@
   "local-file-delete-failed": "無法刪除本機檔案。",
   "local-file-delete-success": "已從檔案系統中刪除 {name}。",
   "local-file-delete-title": "要刪除本機檔案嗎？",
+  "local-file-uninstall": "解除安裝",
   "location": "位置",
   "location-copied": "位置已複製到剪貼簿。",
   "lock": "鎖定",

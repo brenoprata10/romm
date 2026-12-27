@@ -219,6 +219,7 @@
   "local-file-delete-failed": "Локалният файл не може да бъде изтрит.",
   "local-file-delete-success": "{name} беше изтрит от файловата система.",
   "local-file-delete-title": "Да се изтрие ли локалният файл?",
+  "local-file-uninstall": "Деинсталирай",
   "location": "Местоположение",
   "location-copied": "Местоположението е копирано в клипборда.",
   "lock": "Заключване",

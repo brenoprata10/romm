@@ -14,8 +14,6 @@ const actions = vi.hoisted(() => ({
   canShowDownloadAction: { value: true },
   canInstallLocally: { value: true },
   canDeleteLocalDownload: { value: false },
-  localDownloadDeletePending: { value: false },
-  deleteLocalDownload: vi.fn(),
   canShareQR: { value: false },
   canOpenInFlashpoint: { value: false },
   canOpenInSteam: { value: false },
@@ -48,13 +46,8 @@ function mountActions() {
       stubs: {
         GameActionButton: true,
         MetricMenuButton: {
-          props: ["label"],
+          props: { label: { type: String, default: "" } },
           template: '<button class="metric-menu-stub">{{ label }}</button>',
-        },
-        RButton: {
-          emits: ["click"],
-          template:
-            '<button class="delete-local-stub" v-bind="$attrs" @click="$emit(\'click\')" />',
         },
         RIcon: true,
       },
@@ -76,34 +69,17 @@ describe("GameActions local ROM deletion", () => {
     actions.canPlayLocally.value = true;
     actions.canInstallLocally.value = true;
     actions.canDeleteLocalDownload.value = false;
-    actions.deleteLocalDownload.mockReset();
   });
 
-  it("hides local deletion when there is no downloaded local file", () => {
+  it("does not render local deletion as a separate action-row button", () => {
     actions.canInstallLocally.value = false;
-    actions.canDeleteLocalDownload.value = false;
-
-    expect(mountActions().find(".game-actions__delete-local").exists()).toBe(
-      false,
-    );
-  });
-
-  it("shows local deletion beside the local file action when downloaded", async () => {
-    actions.canInstallLocally.value = false;
-    const wrapper = mountActions();
-    expect(wrapper.find(".game-actions__delete-local").exists()).toBe(false);
-
     actions.canDeleteLocalDownload.value = true;
-    const downloadedWrapper = mountActions();
-    const button = downloadedWrapper.get(".game-actions__delete-local");
-    const nativePlayButton = downloadedWrapper.get(
-      'game-action-button-stub[action="download"]',
-    );
+    const wrapper = mountActions();
 
-    expect(button.attributes("aria-label")).toBe("rom.local-file-delete");
-    expect(nativePlayButton.element.nextElementSibling).toBe(button.element);
-    await button.trigger("click");
-    expect(actions.deleteLocalDownload).toHaveBeenCalledOnce();
+    expect(wrapper.find(".game-actions__delete-local").exists()).toBe(false);
+    expect(
+      wrapper.find('game-action-button-stub[action="more"]').exists(),
+    ).toBe(true);
   });
 
   it("uses an icon-only RetroArch action when Play is available", () => {
@@ -139,9 +115,9 @@ describe("GameActions multi-file ROMs", () => {
     expect(
       wrapper.find('game-action-button-stub[action="open-directory"]').exists(),
     ).toBe(true);
-    expect(wrapper.find('game-action-button-stub[action="play"]').exists()).toBe(
-      false,
-    );
+    expect(
+      wrapper.find('game-action-button-stub[action="play"]').exists(),
+    ).toBe(false);
     expect(
       wrapper.find('game-action-button-stub[action="download"]').exists(),
     ).toBe(false);
