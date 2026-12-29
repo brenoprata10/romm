@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { syncRetroarchSaveAndPlay } from "@/services/retroarchSaveSync";
+import { syncSaveAndPlay } from "@/services/saveSync";
 import { saveContentHash } from "@/utils/saveSync/hash";
 
 const mocks = vi.hoisted(() => ({
@@ -65,11 +65,19 @@ vi.mock("@/services/retroarchDevice", () => ({
   retroarchDeviceId: mocks.retroarchDeviceId,
 }));
 
-const ROM = { id: 7, fs_name_no_ext: "Banjo-Kazooie" };
+const ROM = {
+  id: 7,
+  fs_name_no_ext: "Banjo-Kazooie",
+  platform_slug: "snes",
+};
 
-function localSave(bytes: number[], updatedAt = "2026-12-15T20:00:00Z") {
+function localSave(
+  bytes: number[],
+  updatedAt = "2026-12-15T20:00:00Z",
+  fileName = "Banjo-Kazooie.srm",
+) {
   return {
-    fileName: "Banjo-Kazooie.srm",
+    fileName,
     bytes,
     updatedAt,
     screenshotBytes: [4, 5],
@@ -95,6 +103,13 @@ function launch() {
 describe("RetroArch device save sync", () => {
   let localFiles: (ReturnType<typeof localSave> | null)[];
 
+  const nextLocalFile = () => {
+    const next = localFiles.shift() ?? null;
+    return next
+      ? Promise.resolve(next)
+      : Promise.reject({ kind: "notFound", message: "Save not found." });
+  };
+
   beforeEach(() => {
     localFiles = [];
     mocks.apiGet.mockReset().mockResolvedValue({
@@ -102,8 +117,7 @@ describe("RetroArch device save sync", () => {
     });
     mocks.invoke.mockReset().mockImplementation((command: string) => {
       if (command === "command_read_local_save_file") {
-        const next = localFiles.shift() ?? null;
-        return Promise.resolve(next);
+        return nextLocalFile();
       }
       return Promise.resolve(undefined);
     });
@@ -142,7 +156,7 @@ describe("RetroArch device save sync", () => {
     localFiles = [localSave([1]), localSave([2], "2026-12-15T20:10:00Z")];
     const launchGame = launch();
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -206,7 +220,7 @@ describe("RetroArch device save sync", () => {
     });
 
     await expect(
-      syncRetroarchSaveAndPlay({
+      syncSaveAndPlay({
         rom: ROM,
         userId: 5,
         emulator: "snes9x",
@@ -227,7 +241,7 @@ describe("RetroArch device save sync", () => {
     const order: string[] = [];
     mocks.invoke.mockReset().mockImplementation((command: string) => {
       if (command === "command_read_local_save_file") {
-        return Promise.resolve(localFiles.shift() ?? null);
+        return nextLocalFile();
       }
       if (command === "command_write_local_save_file") order.push("write");
       return Promise.resolve(undefined);
@@ -247,7 +261,7 @@ describe("RetroArch device save sync", () => {
       return Promise.resolve();
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -260,13 +274,82 @@ describe("RetroArch device save sync", () => {
     expect(order).toEqual(["download", "write", "launch"]);
     expect(mocks.invoke).toHaveBeenCalledWith(
       "command_write_local_save_file",
-      expect.objectContaining({ extension: "srm", bytes: [9] }),
+      expect.objectContaining({ romId: ROM.id, bytes: [9] }),
     );
     expect(mocks.uploadSaves).not.toHaveBeenCalled();
     expect(mocks.completeSession).toHaveBeenCalledWith(46, {
       operations_completed: 1,
       operations_failed: 0,
     });
+  });
+
+  it("restores a GameCube GCI using its original filename", async () => {
+    const gciFileName = "01-GZ2E-gczelda2.gci";
+    localFiles = [
+      null,
+      localSave([9], "2026-12-15T20:00:00Z", gciFileName),
+      localSave([9], "2026-12-15T20:00:00Z", gciFileName),
+    ];
+    mocks.negotiate.mockResolvedValueOnce({
+      data: {
+        session_id: 49,
+        operations: [
+          operation("download", {
+            file_name: gciFileName,
+            save_id: 99,
+          }),
+        ],
+      },
+    });
+    mocks.downloadSave.mockResolvedValueOnce({
+      data: new Uint8Array([9]).buffer,
+    });
+
+    await syncSaveAndPlay({
+      rom: { ...ROM, platform_slug: "ngc" },
+      userId: 5,
+      emulator: "dolphin",
+      launch: launch(),
+    });
+
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "command_write_local_save_file",
+      expect.objectContaining({
+        romId: ROM.id,
+        fileName: gciFileName,
+        bytes: [9],
+      }),
+    );
+    expect(mocks.completeSession).toHaveBeenCalledWith(49, {
+      operations_completed: 1,
+      operations_failed: 0,
+    });
+  });
+
+  it("deletes only the GameCube GCI filename returned by the local save service", async () => {
+    const gciFileName = "01-GZ2E-gczelda2.gci";
+    localFiles = [localSave([1], "2026-12-15T20:00:00Z", gciFileName), null];
+    mocks.negotiate.mockResolvedValueOnce({
+      data: {
+        session_id: 50,
+        operations: [operation("delete", { file_name: gciFileName })],
+      },
+    });
+
+    await syncSaveAndPlay({
+      rom: { ...ROM, platform_slug: "ngc" },
+      userId: 5,
+      emulator: "dolphin",
+      launch: launch(),
+    });
+
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "command_delete_local_save_file",
+      expect.objectContaining({
+        romId: ROM.id,
+        fileName: gciFileName,
+      }),
+    );
   });
 
   it("restores a newer channel save and archives the older local copy", async () => {
@@ -278,7 +361,7 @@ describe("RetroArch device save sync", () => {
     const order: string[] = [];
     mocks.invoke.mockReset().mockImplementation((command: string) => {
       if (command === "command_read_local_save_file") {
-        return Promise.resolve(localFiles.shift() ?? null);
+        return nextLocalFile();
       }
       if (command === "command_write_local_save_file") order.push("write");
       return Promise.resolve(undefined);
@@ -296,7 +379,7 @@ describe("RetroArch device save sync", () => {
       return Promise.resolve();
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "mgba",
@@ -317,7 +400,7 @@ describe("RetroArch device save sync", () => {
     });
     expect(mocks.invoke).toHaveBeenCalledWith(
       "command_write_local_save_file",
-      expect.objectContaining({ extension: "srm", bytes: [9] }),
+      expect.objectContaining({ romId: ROM.id, bytes: [9] }),
     );
     expect(mocks.confirmDownloaded).toHaveBeenCalledWith({
       saveId: 55,
@@ -344,7 +427,7 @@ describe("RetroArch device save sync", () => {
       localSave([1], "2026-12-16T22:00:00Z"),
     ];
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "mgba",
@@ -381,7 +464,7 @@ describe("RetroArch device save sync", () => {
       return Promise.resolve();
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -408,7 +491,7 @@ describe("RetroArch device save sync", () => {
     });
 
     try {
-      await syncRetroarchSaveAndPlay({
+      await syncSaveAndPlay({
         rom: ROM,
         userId: 5,
         recordPlaySession: true,
@@ -480,7 +563,7 @@ describe("RetroArch device save sync", () => {
     });
 
     try {
-      await syncRetroarchSaveAndPlay({
+      await syncSaveAndPlay({
         rom: ROM,
         userId: 5,
         recordPlaySession: true,
@@ -505,7 +588,7 @@ describe("RetroArch device save sync", () => {
     });
     expect(mocks.invoke).toHaveBeenCalledWith(
       "command_write_local_save_file",
-      expect.objectContaining({ extension: "srm", bytes: [9] }),
+      expect.objectContaining({ romId: ROM.id, bytes: [9] }),
     );
     expect(mocks.completeSession).toHaveBeenCalledWith(
       41,
@@ -577,7 +660,7 @@ describe("RetroArch device save sync", () => {
       });
     const launchGame = launch();
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -644,7 +727,7 @@ describe("RetroArch device save sync", () => {
       { status: "fulfilled", value: { id: 100 } },
     ]);
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -693,7 +776,7 @@ describe("RetroArch device save sync", () => {
       data: new Uint8Array([9]).buffer,
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -714,7 +797,7 @@ describe("RetroArch device save sync", () => {
     });
     expect(mocks.invoke).toHaveBeenCalledWith(
       "command_write_local_save_file",
-      expect.objectContaining({ extension: "srm", bytes: [9] }),
+      expect.objectContaining({ romId: ROM.id, bytes: [9] }),
     );
     expect(launchGame).toHaveBeenCalledOnce();
   });
@@ -743,7 +826,7 @@ describe("RetroArch device save sync", () => {
       },
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",
@@ -785,7 +868,7 @@ describe("RetroArch device save sync", () => {
       },
     });
 
-    await syncRetroarchSaveAndPlay({
+    await syncSaveAndPlay({
       rom: ROM,
       userId: 5,
       emulator: "snes9x",

@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
-  syncRetroarchSaveAndPlay,
+  syncSaveAndPlay,
   type RetroarchChannelSave,
-} from "@/services/retroarchSaveSync";
+} from "@/services/saveSync";
 import romApi from "@/services/api/rom";
 import { AUTOSAVE_SLOT } from "@/services/api/save";
 
@@ -187,7 +187,7 @@ export async function playDownloadedRom(
     });
   }
 
-  return syncRetroarchSaveAndPlay({
+  return syncSaveAndPlay({
     rom,
     userId,
     recordPlaySession,
