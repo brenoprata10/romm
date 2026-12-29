@@ -23,7 +23,7 @@
 // Static mode (`static`) strips the gallery chrome: no router-link,
 // no action overlay, no rating / status / platform-icon badges, no
 // background-art highlight on hover. Click emits `@click` instead of
-// navigating. Hover scale stays by default (suppress with `noHover` for
+// navigating. Hover shadow stays by default (suppress with `noHover` for
 // purely-decorative surfaces like the edit-dialog cover preview) and
 // the view-transition reverse-paint still wires for real roms.
 // Synthetic roms (rom.id falsy) skip ALL view-transition wiring since
@@ -86,7 +86,7 @@ interface Props {
   /** Passive mode: root is `<article role="button">` instead of a
    *  router-link; action overlay / rating / status / platform-icon /
    *  bg-art highlight are all suppressed. Click emits `@click` for the
-   *  consumer to handle. Hover scale stays unless `noHover` is set. */
+   *  consumer to handle. Hover shadow stays unless `noHover` is set. */
   static?: boolean;
   /** Fully decorative: root is a plain `<div>` with no role, no
    *  tabindex, no router wiring, no own click handlers. The whole
@@ -96,7 +96,7 @@ interface Props {
    *  list-row avatars). Implies `static` semantics: no overlay /
    *  badges / bg highlight. */
   decorative?: boolean;
-  /** Suppress the hover scale + shadow. Use for purely-decorative
+  /** Suppress the hover shadow. Use for purely-decorative
    *  surfaces (edit-dialog cover preview) where the card isn't an
    *  affordance. Only meaningful in `static` mode. */
   noHover?: boolean;
@@ -614,9 +614,7 @@ function onCardKeydown(e: KeyboardEvent) {
   box-sizing: border-box;
   outline: 2.5px solid transparent;
   outline-offset: 3px;
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
+  transition: box-shadow 0.18s ease;
 }
 
 /* Alt-art styles (box3d / physical / miximage) drop the card frame so the
@@ -754,20 +752,16 @@ function onCardKeydown(e: KeyboardEvent) {
   transition: opacity 0.12s ease;
 }
 
-/* Hover-driven art scale gated to mouse/touch: a cursor parked from a
-   previous mouse session shouldn't compete with the focused card when
-   the user is on a gamepad. Focus / pinned / sibling-pinned states
-   trigger the same effect in every modality. */
+/* Hover / focus raises the art's shadow. */
 html:not([data-input="pad"]) .r-gc:hover .r-gc__art,
 .r-gc:focus-visible .r-gc__art,
 .r-gc--focused .r-gc__art,
 .r-gc:has(.r-game-btn--pinned) .r-gc__art,
 .r-gc:has(.sibling-badge--pinned) .r-gc__art {
-  transform: scale(1.05);
   box-shadow: var(--r-elev-3);
 }
 
-/* `noHover` suppresses the scale + shadow for purely-decorative
+/* `noHover` suppresses the shadow for purely-decorative
    surfaces (edit-dialog cover preview). Keyboard focus still paints
    the brand outline so the card remains reachable. */
 .r-gc--no-hover {
@@ -775,7 +769,6 @@ html:not([data-input="pad"]) .r-gc:hover .r-gc__art,
 }
 .r-gc--no-hover:hover .r-gc__art,
 .r-gc--no-hover:focus-visible .r-gc__art {
-  transform: none;
   box-shadow: none;
 }
 html:not([data-input="pad"]) .r-gc:hover .r-gc__overlay,

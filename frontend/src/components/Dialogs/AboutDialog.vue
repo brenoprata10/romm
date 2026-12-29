@@ -194,13 +194,11 @@ watch(() => allLinks.value.map((link) => link.value), measure, {
   color: inherit;
   transition:
     background var(--r-motion-fast) var(--r-motion-ease-out),
-    border-color var(--r-motion-fast) var(--r-motion-ease-out),
-    transform var(--r-motion-fast) var(--r-motion-ease-out);
+    border-color var(--r-motion-fast) var(--r-motion-ease-out);
 }
 .r-about__tile:hover {
   background: var(--r-color-surface);
   border-color: var(--r-color-border-strong);
-  transform: translateY(-1px);
 }
 
 .r-about__icon {
