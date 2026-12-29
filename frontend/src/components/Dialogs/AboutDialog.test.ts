@@ -13,7 +13,7 @@ vi.mock("@/services/desktopExternalLinks", () => ({
   handleDesktopExternalLinkClick: externalLinkMock.handleClick,
 }));
 vi.mock("@tauri-apps/api/app", () => ({
-  getVersion: vi.fn().mockResolvedValue("0.3.1"),
+  getVersion: vi.fn().mockResolvedValue("0.3.2"),
 }));
 vi.mock("@/services/desktopServer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/desktopServer")>()),
@@ -77,7 +77,7 @@ describe("AboutDialog", () => {
         wrapper
           .find('a[href="https://github.com/brenoprata10/rommate/releases/latest"]')
           .text(),
-      ).toContain("0.3.1");
+      ).toContain("0.3.2");
     });
 
     expect(
