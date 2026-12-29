@@ -30,6 +30,7 @@
     "typecheck:scripts": "tsc --build tsconfig.node.json",
     "generate": "openapi --input http://127.0.0.1:3000/openapi.json --output ./src/__generated__ --client axios --useOptions --useUnionTypes --exportServices false --exportSchemas false --exportCore false",
     "test": "vitest run",
+    "test:agent": "vitest run --reporter=dot",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
