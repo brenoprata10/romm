@@ -48,9 +48,24 @@ const gamecubeSaveSync: LocalSaveSyncStrategy = {
   },
 };
 
+const wiiSaveSync: LocalSaveSyncStrategy = {
+  async write(romId, { bytes }) {
+    await invoke<void>("command_write_local_save_file", {
+      romId,
+      bytes: Array.from(bytes),
+    });
+  },
+  async delete(romId) {
+    await invoke("command_delete_local_save_file", {
+      romId,
+    });
+  },
+};
+
 const SAVE_SYNC_BY_PLATFORM: Record<string, LocalSaveSyncStrategy> = {
   gc: gamecubeSaveSync,
   ngc: gamecubeSaveSync,
+  wii: wiiSaveSync,
 };
 
 function localSaveSyncFor(rom: SaveSyncRom): LocalSaveSyncStrategy {
