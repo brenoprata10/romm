@@ -1,8 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, ref } from "vue";
 import type { SimpleRom } from "@/stores/roms";
 import { romFixture } from "@/utils/rom.fixtures";
+import storeAuth from "@/stores/auth";
 import Discover from "./Discover.vue";
 
 const { getRandomSuggestionSection, observerState, desktopState } =
@@ -19,15 +21,18 @@ vi.mock("vue-i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock("@/services/desktopServer", () => ({
+vi.mock("@/services/desktopServer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/desktopServer")>()),
   isRommateDesktop: () => desktopState.value,
+  getRommTarget: () => null,
 }));
 
 vi.mock("@/services/suggestionSections", () => ({
   getRandomSuggestionSection,
 }));
 
-vi.mock("@vueuse/core", () => ({
+vi.mock("@vueuse/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vueuse/core")>()),
   useIntersectionObserver: (
     _target: unknown,
     callback: IntersectionObserverCallback,
@@ -42,7 +47,17 @@ vi.mock("@/composables/useWebpSupport", () => ({
 }));
 
 vi.mock("@/lib", () => ({
-  RIcon: defineComponent({ template: "<i />" }),
+  RIcon: defineComponent({
+    props: { icon: { type: String, required: true } },
+    template: '<i :data-icon="icon" />',
+  }),
+}));
+
+vi.mock("@/components/shared/PlatformIcon.vue", () => ({
+  default: defineComponent({
+    props: { slug: { type: String, default: undefined } },
+    template: '<i data-test="platform-icon" :data-slug="slug" />',
+  }),
 }));
 
 vi.mock("@/components/shared/PageHeader.vue", () => ({
@@ -59,7 +74,7 @@ vi.mock("@/components/shared/CardRow.vue", () => ({
       count: { type: Number, default: undefined },
     },
     template:
-      '<section><h2>{{ title }}</h2><span data-test="count">{{ count }}</span><slot /></section>',
+      '<section><h2>{{ title }}</h2><span data-test="count">{{ count }}</span><slot name="icon" /><slot /></section>',
   }),
 }));
 
@@ -87,6 +102,9 @@ function mountDiscover() {
 
 describe("Discover", () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    storeAuth().setCurrentUser({ id: 7 } as never);
     desktopState.value = true;
     observerState.callback = null;
     observerState.sentinelTop = 2000;
@@ -114,6 +132,24 @@ describe("Discover", () => {
     expect(getRandomSuggestionSection).toHaveBeenCalledWith([]);
     expect(wrapper.find("h2").text()).toBe("Favorites");
     expect(wrapper.findAll("[data-test=game]")).toHaveLength(2);
+  });
+
+  it("renders the platform icon using the section slug", async () => {
+    getRandomSuggestionSection.mockResolvedValue({
+      title: "Nintendo 64",
+      kind: "platform",
+      slug: "nintendo-64",
+      isUnidentified: false,
+      items: [],
+    });
+
+    const wrapper = mountDiscover();
+    await flushPromises();
+    intersect();
+    await flushPromises();
+
+    expect(wrapper.find('[data-test="platform-icon"]').attributes("data-slug"))
+      .toBe("nintendo-64");
   });
 
   it("retries after a failed request and passes the preceding section kind", async () => {

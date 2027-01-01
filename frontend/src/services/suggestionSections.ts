@@ -5,6 +5,8 @@ export interface SuggestionSection {
   items: SimpleRom[];
   title: string;
   kind: string;
+  slug?: string;
+  isUnidentified?: boolean;
 }
 
 export async function getRandomSuggestionSection(

@@ -6,26 +6,24 @@ import rommateAppIcon from "../../assets/rommate/rommate-app-icon.png";
 import { GameCard } from "@/components/GameCard";
 import CardRow from "@/components/shared/CardRow.vue";
 import PageHeader from "@/components/shared/PageHeader.vue";
+import PlatformIcon from "@/components/shared/PlatformIcon.vue";
 import { useWebpSupport } from "@/composables/useWebpSupport";
 import { RIcon } from "@/lib";
 import { isRommateDesktop } from "@/services/desktopServer";
-import {
-  getRandomSuggestionSection,
-  type SuggestionSection,
-} from "@/services/suggestionSections";
+import { useDiscoverStore } from "@/stores/discover";
+import { getSuggestionSectionIcon } from "@/utils/suggestionSectionIcon";
+import { storeToRefs } from "pinia";
 
 const { t } = useI18n();
 const isDesktop = isRommateDesktop();
 const { supportsWebp } = useWebpSupport();
-const SUGGESTION_SECTION_LIMIT = 20;
-const SINGLE_USE_SUGGESTION_KINDS = new Set([
-  "favorite",
-  "retroachievements",
-  "verified",
-]);
-const suggestionSections = ref<SuggestionSection[]>([]);
-const fetchingSuggestionSection = ref(false);
-const suggestionFeedEnded = ref(false);
+const discoverStore = useDiscoverStore();
+const {
+  sections: suggestionSections,
+  ended: suggestionFeedEnded,
+  ready,
+  atSectionLimit,
+} = storeToRefs(discoverStore);
 const suggestionSentinel = ref<HTMLElement | null>(null);
 const SUGGESTION_ROOT_MARGIN = 400;
 
@@ -42,39 +40,21 @@ function sentinelIsNearViewport() {
 async function loadNextSuggestionSection() {
   if (
     !isDesktop ||
-    fetchingSuggestionSection.value ||
+    !ready.value ||
+    discoverStore.fetching ||
     suggestionFeedEnded.value ||
-    suggestionSections.value.length >= SUGGESTION_SECTION_LIMIT
+    atSectionLimit.value
   ) {
     return;
   }
 
-  fetchingSuggestionSection.value = true;
-  let addedSection = false;
-  try {
-    const previousKind = suggestionSections.value.at(-1)?.kind;
-    const excludedKinds = new Set(
-      suggestionSections.value
-        .map(({ kind }) => kind)
-        .filter((kind) => SINGLE_USE_SUGGESTION_KINDS.has(kind)),
-    );
-    if (previousKind) excludedKinds.add(previousKind);
-    const section = await getRandomSuggestionSection([...excludedKinds]);
-    if (section) {
-      suggestionSections.value.push(section);
-      addedSection = true;
-    }
-    else suggestionFeedEnded.value = true;
-  } catch {
-    // The sentinel can retry after leaving and re-entering the viewport.
-  } finally {
-    fetchingSuggestionSection.value = false;
-  }
+  const before = suggestionSections.value.length;
+  await discoverStore.loadNextSection();
 
   // IntersectionObserver only reports threshold crossings. If appending a
   // short section leaves the sentinel inside the prefetch band, it won't
   // produce another crossing, so keep filling until the sentinel moves out.
-  if (addedSection) {
+  if (suggestionSections.value.length > before) {
     await nextTick();
     if (sentinelIsNearViewport()) void loadNextSuggestionSection();
   }
@@ -83,13 +63,17 @@ async function loadNextSuggestionSection() {
 const suggestionObserver = useIntersectionObserver(
   suggestionSentinel,
   ([entry]) => {
-    if (entry?.isIntersecting) void loadNextSuggestionSection();
+    if (entry?.isIntersecting && ready.value) void loadNextSuggestionSection();
   },
   { rootMargin: `${SUGGESTION_ROOT_MARGIN}px 0px` },
 );
 
-onMounted(() => {
-  if (isDesktop && !suggestionObserver.isSupported.value) {
+onMounted(async () => {
+  await discoverStore.prepareForVisit();
+  if (
+    isDesktop &&
+    (!suggestionObserver.isSupported.value || sentinelIsNearViewport())
+  ) {
     void loadNextSuggestionSection();
   }
 });
@@ -110,7 +94,18 @@ onMounted(() => {
         :count="section.items.length"
       >
         <template #icon>
-          <RIcon icon="mdi-lightbulb-on-outline" size="20" />
+          <template
+            v-for="sectionIcon in [getSuggestionSectionIcon(section)]"
+            :key="sectionIndex"
+          >
+            <PlatformIcon
+              v-if="sectionIcon.type === 'platform'"
+              :slug="sectionIcon.slug"
+              :size="20"
+              :show-tooltip="false"
+            />
+            <RIcon v-else :icon="sectionIcon.icon" size="20" />
+          </template>
         </template>
         <GameCard
           v-for="(rom, i) in section.items"
@@ -126,7 +121,7 @@ onMounted(() => {
         v-if="
           isDesktop &&
           !suggestionFeedEnded &&
-          suggestionSections.length < SUGGESTION_SECTION_LIMIT
+          !atSectionLimit
         "
         ref="suggestionSentinel"
         class="r-discover__sentinel"
@@ -135,8 +130,7 @@ onMounted(() => {
       <div
         v-if="
           isDesktop &&
-          (suggestionFeedEnded ||
-            suggestionSections.length >= SUGGESTION_SECTION_LIMIT)
+          (suggestionFeedEnded || atSectionLimit)
         "
         class="r-discover__end"
       >
