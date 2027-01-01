@@ -48,8 +48,11 @@ vi.mock("@/composables/useWebpSupport", () => ({
 
 vi.mock("@/lib", () => ({
   RIcon: defineComponent({
-    props: { icon: { type: String, required: true } },
-    template: '<i :data-icon="icon" />',
+    props: {
+      icon: { type: String, required: true },
+      color: { type: String, default: undefined },
+    },
+    template: '<i :data-icon="icon" :data-color="color" />',
   }),
 }));
 
@@ -152,6 +155,25 @@ describe("Discover", () => {
       .toBe("nintendo-64");
   });
 
+  it("renders RetroAchievements sections with the RA progress row", async () => {
+    getRandomSuggestionSection.mockResolvedValue({
+      title: "RetroAchievements Supported",
+      kind: "retroachievements",
+      items: [rom(9)],
+    });
+
+    const wrapper = mountDiscover();
+    await flushPromises();
+    intersect();
+    await flushPromises();
+
+    expect(wrapper.find(".r-discover__ra-logo").attributes("src")).toBe(
+      "/assets/scrappers/ra.png",
+    );
+    expect(wrapper.find(".r-discover-ra-game").exists()).toBe(true);
+    expect(wrapper.find('[data-test="game"]').text()).toBe("Game 9");
+  });
+
   it("retries after a failed request and passes the preceding section kind", async () => {
     getRandomSuggestionSection
       .mockRejectedValueOnce(new Error("temporary failure"))
@@ -213,6 +235,9 @@ describe("Discover", () => {
     expect(getRandomSuggestionSection).toHaveBeenCalledTimes(20);
     expect(wrapper.findAll("section")).toHaveLength(20);
     expect(wrapper.text()).toContain("home.suggestions-finished");
+    expect(
+      wrapper.find('i[data-icon="mdi-check-circle-outline"]').attributes("data-color"),
+    ).toBe("success");
     expect(wrapper.find(".r-discover__sentinel").exists()).toBe(false);
 
     intersect();

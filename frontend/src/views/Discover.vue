@@ -2,8 +2,8 @@
 import { useIntersectionObserver } from "@vueuse/core";
 import { nextTick, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import rommateAppIcon from "../../assets/rommate/rommate-app-icon.png";
 import { GameCard } from "@/components/GameCard";
+import RetroAchievementsSuggestionRow from "@/components/Discover/RetroAchievementsSuggestionRow.vue";
 import CardRow from "@/components/shared/CardRow.vue";
 import PageHeader from "@/components/shared/PageHeader.vue";
 import PlatformIcon from "@/components/shared/PlatformIcon.vue";
@@ -91,30 +91,50 @@ onMounted(async () => {
         :key="`suggestion-${sectionIndex}-${section.kind}`"
         defer-until-near-viewport
         :title="section.title"
-        :count="section.items.length"
+        :count="section.kind === 'retroachievements' ? undefined : section.items.length"
+        :gap="section.kind === 'retroachievements' ? '24px' : '12px'"
+        :icon-opacity="section.kind === 'retroachievements' ? 1 : 0.6"
       >
         <template #icon>
-          <template
-            v-for="sectionIcon in [getSuggestionSectionIcon(section)]"
-            :key="sectionIndex"
-          >
-            <PlatformIcon
-              v-if="sectionIcon.type === 'platform'"
-              :slug="sectionIcon.slug"
-              :size="20"
-              :show-tooltip="false"
-            />
-            <RIcon v-else :icon="sectionIcon.icon" size="20" />
+          <img
+            v-if="section.kind === 'retroachievements'"
+            class="r-discover__ra-logo"
+            src="/assets/scrappers/ra.png"
+            alt="RetroAchievements"
+          />
+          <template v-else>
+            <template
+              v-for="sectionIcon in [getSuggestionSectionIcon(section)]"
+              :key="sectionIndex"
+            >
+              <PlatformIcon
+                v-if="sectionIcon.type === 'platform'"
+                :slug="sectionIcon.slug"
+                :size="20"
+                :show-tooltip="false"
+              />
+              <RIcon v-else :icon="sectionIcon.icon" size="20" />
+            </template>
           </template>
         </template>
-        <GameCard
-          v-for="(rom, i) in section.items"
-          :key="`suggestion-${sectionIndex}-${rom.id}`"
-          class="r-card-fade"
-          :style="{ '--card-fade-i': i }"
-          :rom="rom"
-          :webp="supportsWebp"
-        />
+        <template v-if="section.kind === 'retroachievements'">
+          <RetroAchievementsSuggestionRow
+            v-for="rom in section.items"
+            :key="`suggestion-${sectionIndex}-${rom.id}`"
+            :rom="rom"
+            :webp="supportsWebp"
+          />
+        </template>
+        <template v-else>
+          <GameCard
+            v-for="(rom, i) in section.items"
+            :key="`suggestion-${sectionIndex}-${rom.id}`"
+            class="r-card-fade"
+            :style="{ '--card-fade-i': i }"
+            :rom="rom"
+            :webp="supportsWebp"
+          />
+        </template>
       </CardRow>
 
       <div
@@ -134,7 +154,13 @@ onMounted(async () => {
         "
         class="r-discover__end"
       >
-        <img :src="rommateAppIcon" alt="" class="r-discover__icon" />
+        <RIcon
+          icon="mdi-check-circle-outline"
+          :size="56"
+          color="success"
+          class="r-discover__end-icon"
+          aria-hidden="true"
+        />
         <p>{{ t("home.suggestions-finished") }}</p>
       </div>
     </div>
@@ -165,6 +191,13 @@ html[data-bp~="xs"] .r-discover {
   min-height: 1px;
 }
 
+.r-discover__ra-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .r-discover__end {
   display: flex;
   flex-direction: column;
@@ -180,9 +213,4 @@ html[data-bp~="xs"] .r-discover {
   font-size: var(--r-font-size-sm);
 }
 
-.r-discover__icon {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--r-radius-md);
-}
 </style>
