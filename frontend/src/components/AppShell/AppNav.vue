@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // AppNav: the top navigation. Logo on the left, centred tab pill of
-// content destinations (Home / Platforms / Collections / Search), and
+// content destinations (Home / Platforms / Collections / Search / Discover),
 // a right cluster of utility chrome (scan and conversion indicators, the
 // mini player on phones, user menu).
 // Highlighting is derived from `route.path`

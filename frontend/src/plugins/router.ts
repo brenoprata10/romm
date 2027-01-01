@@ -26,6 +26,7 @@ import {
   routeComponents,
 } from "@/router/routes";
 import romApi from "@/services/api/rom";
+import { isRommateDesktop } from "@/services/desktopServer";
 import storeAuth from "@/stores/auth";
 import storeHeartbeat from "@/stores/heartbeat";
 import storeRoms from "@/stores/roms";
@@ -120,6 +121,14 @@ const routes = [
           title: "common.search",
         },
         component: routeComponent(ROUTES.SEARCH),
+      },
+      {
+        path: "discover",
+        name: ROUTES.DISCOVER,
+        meta: { title: "common.discover" },
+        beforeEnter: () =>
+          isRommateDesktop() || { name: ROUTES.HOME },
+        component: routeComponent(ROUTES.DISCOVER),
       },
       {
         path: "music/:mode?",

@@ -36,11 +36,12 @@ import { nextTick, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useInputModality } from "@/composables/useInputModality";
 import {
-  NAV_TARGETS,
+  navTargetsFor,
   navDestinationAt,
 } from "@/composables/useNavDestinations";
 import { usePadRafFn } from "@/composables/usePadRafFn";
 import { hasOpenEscapable } from "@/lib/overlays/RDialog/escapeStack.js";
+import { isRommateDesktop } from "@/services/desktopServer";
 import storePlaying from "@/stores/playing";
 import {
   hasUsablePad,
@@ -186,9 +187,10 @@ export function useGamepad() {
       if (route.path !== "/") void router.push("/");
       return;
     }
-    const at = NAV_TARGETS.findIndex(({ id }) => id === current);
+    const targets = navTargetsFor(isRommateDesktop());
+    const at = targets.findIndex(({ id }) => id === current);
     const next =
-      NAV_TARGETS[(at + step + NAV_TARGETS.length) % NAV_TARGETS.length]!;
+      targets[(at + step + targets.length) % targets.length]!;
     if (next.to !== route.path) void router.push(next.to);
   }
 

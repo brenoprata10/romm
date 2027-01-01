@@ -6,6 +6,7 @@ export const ROUTES = {
   MAIN: "main",
   HOME: "home",
   SEARCH: "search",
+  DISCOVER: "discover",
   MUSIC: "music",
   PLATFORM: "platform",
   COLLECTION: "collection",

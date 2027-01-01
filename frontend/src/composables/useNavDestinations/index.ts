@@ -1,5 +1,5 @@
-// useNavDestinations: single source of truth for the four primary
-// content destinations (Home / Platforms / Collections / Search) and the
+// useNavDestinations: single source of truth for the primary content
+// destinations (Home / Platforms / Collections / Search / Discover) and
 // route-path → active-tab derivation. Shared by `AppNav` (desktop top
 // pill) and `BottomNav` (mobile bottom bar) so the two never drift in
 // labels, icons, ordering, or active-state logic.
@@ -11,8 +11,14 @@ import { computed } from "vue";
 import type { ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { isRommateDesktop } from "@/services/desktopServer";
 
-export type NavDestinationId = "home" | "platforms" | "collections" | "search";
+export type NavDestinationId =
+  | "home"
+  | "platforms"
+  | "collections"
+  | "search"
+  | "discover";
 
 export interface NavDestination {
   id: NavDestinationId;
@@ -28,8 +34,13 @@ export const NAV_TARGETS: readonly { id: NavDestinationId; to: string }[] = [
   { id: "home", to: "/" },
   { id: "platforms", to: "/platforms" },
   { id: "collections", to: "/collections" },
+  { id: "discover", to: "/discover" },
   { id: "search", to: "/search" },
 ];
+
+export function navTargetsFor(isDesktop: boolean) {
+  return NAV_TARGETS.filter(({ id }) => id !== "discover" || isDesktop);
+}
 
 const NAV_META: Record<NavDestinationId, { labelKey: string; icon: string }> = {
   home: { labelKey: "common.home", icon: "mdi-home-outline" },
@@ -38,12 +49,14 @@ const NAV_META: Record<NavDestinationId, { labelKey: string; icon: string }> = {
   // keeps the icon stable across every generic "Collections" surface.
   collections: { labelKey: "common.collections", icon: "mdi-bookmark-outline" },
   search: { labelKey: "common.search", icon: "mdi-magnify" },
+  discover: { labelKey: "common.discover", icon: "mdi-lightbulb-on-outline" },
 };
 
 /** Filled glyphs the bottom tab bar uses, as Apple's tab bar guidance prefers. */
 export const NAV_FILLED_ICONS: Partial<Record<NavDestinationId, string>> = {
   home: "mdi-home",
   collections: "mdi-bookmark",
+  discover: "mdi-lightbulb-on",
 };
 
 // `path` is `base` itself or a page under it, so "/platform-x" isn't.
@@ -61,6 +74,7 @@ export function navDestinationAt(path: string): NavDestinationId | null {
     return "collections";
   }
   if (isUnder(path, "/search")) return "search";
+  if (isUnder(path, "/discover")) return "discover";
   return null;
 }
 
@@ -70,9 +84,10 @@ export function useNavDestinations(): {
 } {
   const { t } = useI18n();
   const route = useRoute();
+  const isDesktop = isRommateDesktop();
 
   const destinations = computed<NavDestination[]>(() =>
-    NAV_TARGETS.map(({ id, to }) => {
+    navTargetsFor(isDesktop).map(({ id, to }) => {
       const { labelKey, icon } = NAV_META[id];
       const label = t(labelKey);
       return { id, label, ariaLabel: label, icon, to };

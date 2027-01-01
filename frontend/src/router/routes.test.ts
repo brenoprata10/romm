@@ -31,4 +31,19 @@ describe("v2 route resolution", () => {
     expect(routeComponents[ROUTES.PAIR]).toBeDefined();
     expect(leaf.components?.default).toBe(routeComponents[ROUTES.PAIR]);
   });
+
+  it("registers Discover as a desktop-only route", () => {
+    const leaf = leafRouteFor("/discover");
+
+    expect(leaf.name).toBe(ROUTES.DISCOVER);
+    expect(leaf.meta.title).toBe("common.discover");
+    expect(leaf.beforeEnter).toEqual(expect.any(Function));
+    const guard = Array.isArray(leaf.beforeEnter)
+      ? leaf.beforeEnter[0]
+      : leaf.beforeEnter;
+    expect((guard as () => unknown)()).toEqual({
+      name: ROUTES.HOME,
+    });
+    expect(routeComponents[ROUTES.DISCOVER]).toBeDefined();
+  });
 });
