@@ -50,10 +50,7 @@ function achievementBadgeUrl(achievement: (typeof achievements.value)[number]) {
 </script>
 
 <template>
-  <article
-    class="r-discover-ra-game"
-    :class="{ 'r-discover-ra-game--empty': !achievements.length }"
-  >
+  <article class="r-discover-ra-game">
     <GameCard
       :rom="rom"
       :webp="webp"
@@ -111,22 +108,19 @@ function achievementBadgeUrl(achievement: (typeof achievements.value)[number]) {
 
 <style scoped>
 .r-discover-ra-game {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 41rem);
   align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
+  gap: 0;
+  flex: 0 0 min(100%, calc(var(--r-card-art-w) + 1rem + 41rem));
   min-width: 0;
 }
 
 .r-discover-ra-game__details {
   box-sizing: border-box;
-  flex: 0 0 41rem;
-  max-width: 41rem;
+  width: min(100%, 41rem);
+  padding-left: 12px;
   min-width: 0;
-}
-
-.r-discover-ra-game--empty .r-discover-ra-game__details {
-  flex-basis: 18rem;
 }
 .r-discover-ra-game__empty {
   margin: 0;
@@ -224,17 +218,9 @@ function achievementBadgeUrl(achievement: (typeof achievements.value)[number]) {
 
 @media (max-width: 720px) {
   .r-discover-ra-game {
+    grid-template-columns: 130px minmax(0, 1fr);
     align-items: start;
-    gap: 12px;
-  }
-
-  .r-discover-ra-game__details {
-    flex: 1 0 calc(100vw - 130px - 12px - var(--r-row-pad) - var(--r-row-pad));
-    max-width: none;
-  }
-
-  .r-discover-ra-game--empty .r-discover-ra-game__details {
-    flex-basis: calc(100vw - 130px - 12px - var(--r-row-pad) - var(--r-row-pad));
+    gap: 16px;
   }
 
   .r-discover-ra-game__progress {
