@@ -17,10 +17,14 @@ const {
   addRomsToCollection,
   createCollection,
   bulkDownloadRoms,
+  confirmLocalDelete,
+  deleteLocalRom,
   downloadRom,
   downloadRomsNative,
   getCollections,
   isDesktop,
+  localDownloadFiles,
+  localDownloadRecords,
   removeRomsFromCollection,
   selectAll,
   snackbarError,
@@ -30,11 +34,18 @@ const {
 } = vi.hoisted(() => ({
   addRomsToCollection: vi.fn(),
   bulkDownloadRoms: vi.fn(),
+  confirmLocalDelete: vi.fn(),
+  deleteLocalRom: vi.fn(),
   createCollection: vi.fn(),
   downloadRom: vi.fn(),
   downloadRomsNative: vi.fn(),
   getCollections: vi.fn(),
   isDesktop: { value: false },
+  localDownloadFiles: {} as Record<string, boolean>,
+  localDownloadRecords: {} as Record<
+    string,
+    { event: "waiting" | "started" | "progress" | "finished" }
+  >,
   removeRomsFromCollection: vi.fn(),
   selectAll: vi.fn(),
   snackbarError: vi.fn(),
@@ -92,7 +103,16 @@ vi.mock("@/services/desktopServer", async (importOriginal) => ({
 }));
 
 vi.mock("@/stores/nativeDownloads", () => ({
-  useNativeDownloadsStore: () => ({ downloadRoms: downloadRomsNative }),
+  useNativeDownloadsStore: () => ({
+    downloadRoms: downloadRomsNative,
+    deleteLocalRom,
+    localFiles: localDownloadFiles,
+    downloads: localDownloadRecords,
+  }),
+}));
+
+vi.mock("@/composables/useConfirm", () => ({
+  useConfirm: () => confirmLocalDelete,
 }));
 
 vi.mock("@/composables/useSnackbar", () => ({
@@ -113,7 +133,17 @@ vi.mock("@/composables/useBreakpoint", () => ({
 }));
 
 function rom(id: number): SimpleRom {
-  return romFixture({ id, name: `Game ${id}`, platform_id: 1 });
+  return romFixture({
+    id,
+    name: `Game ${id}`,
+    fs_name: `Game ${id}.sfc`,
+    platform_id: 1,
+    platform_fs_slug: "snes",
+  });
+}
+
+function localKey(game: SimpleRom): string {
+  return `${game.platform_fs_slug}/${game.fs_name}`;
 }
 
 function favorites(romIds: number[]): Collection {
@@ -385,6 +415,124 @@ describe("SelectionBar download", () => {
 
     expect(downloadRom).toHaveBeenCalledWith({ rom: selected });
     expect(bulkDownloadRoms).not.toHaveBeenCalled();
+  });
+});
+
+describe("SelectionBar bulk uninstall", () => {
+  beforeEach(() => {
+    storeGallerySelection().clear();
+    isDesktop.value = false;
+    for (const key of Object.keys(localDownloadFiles)) {
+      delete localDownloadFiles[key];
+    }
+    for (const key of Object.keys(localDownloadRecords)) {
+      delete localDownloadRecords[key];
+    }
+    confirmLocalDelete.mockReset().mockResolvedValue(true);
+    deleteLocalRom.mockReset().mockResolvedValue(undefined);
+    snackbarError.mockReset();
+    snackbarSuccess.mockReset();
+  });
+
+  it("shows only for an all-installed eligible desktop selection", () => {
+    const selected = [rom(1), rom(2)];
+    isDesktop.value = true;
+    selected.forEach((game) => {
+      localDownloadFiles[localKey(game)] = true;
+    });
+    select(...selected);
+
+    expect(
+      mountBar().find('[aria-label="rom.local-file-uninstall"]').exists(),
+    ).toBe(true);
+  });
+
+  it("hides outside desktop mode and for mixed selections", () => {
+    const selected = [rom(1), rom(2)];
+    localDownloadFiles[localKey(selected[0]!)] = true;
+    select(...selected);
+
+    expect(
+      mountBar().find('[aria-label="rom.local-file-uninstall"]').exists(),
+    ).toBe(false);
+
+    isDesktop.value = true;
+    expect(
+      mountBar().find('[aria-label="rom.local-file-uninstall"]').exists(),
+    ).toBe(false);
+  });
+
+  it("hides while any selected game is downloading", () => {
+    const selected = [rom(1), rom(2)];
+    isDesktop.value = true;
+    selected.forEach((game) => {
+      localDownloadFiles[localKey(game)] = true;
+    });
+    localDownloadRecords[localKey(selected[1]!)] = { event: "progress" };
+    select(...selected);
+
+    expect(
+      mountBar().find('[aria-label="rom.local-file-uninstall"]').exists(),
+    ).toBe(false);
+  });
+
+  it("confirms once and uninstalls every selected game", async () => {
+    const selected = [rom(1), rom(2)];
+    isDesktop.value = true;
+    selected.forEach((game) => {
+      localDownloadFiles[localKey(game)] = true;
+    });
+    select(...selected);
+    const wrapper = mountBar();
+
+    await wrapper
+      .get('[aria-label="rom.local-file-uninstall"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(confirmLocalDelete).toHaveBeenCalledOnce();
+    expect(confirmLocalDelete).toHaveBeenCalledWith({
+      title: "rom.local-file-delete-title",
+      body: "rom.local-file-delete-body",
+      confirmText: "rom.local-file-delete",
+      tone: "danger",
+    });
+    expect(deleteLocalRom.mock.calls.map(([game]) => game.id)).toEqual([1, 2]);
+    expect(snackbarSuccess).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not uninstall when the confirmation is canceled", async () => {
+    const selected = rom(1);
+    isDesktop.value = true;
+    localDownloadFiles[localKey(selected)] = true;
+    confirmLocalDelete.mockResolvedValueOnce(false);
+    select(selected);
+
+    await mountBar()
+      .get('[aria-label="rom.local-file-uninstall"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(deleteLocalRom).not.toHaveBeenCalled();
+  });
+
+  it("reports failed local deletions", async () => {
+    const selected = [rom(1), rom(2)];
+    isDesktop.value = true;
+    selected.forEach((game) => {
+      localDownloadFiles[localKey(game)] = true;
+    });
+    deleteLocalRom.mockRejectedValueOnce(new Error("permission denied"));
+    select(...selected);
+
+    await mountBar()
+      .get('[aria-label="rom.local-file-uninstall"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(deleteLocalRom).toHaveBeenCalledTimes(2);
+    expect(snackbarError).toHaveBeenCalledWith("rom.local-file-delete-failed");
+    expect(snackbarSuccess).toHaveBeenCalledTimes(1);
   });
 });
 

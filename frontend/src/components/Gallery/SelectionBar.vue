@@ -45,6 +45,7 @@ import { useAnimatedNumber } from "@/composables/useAnimatedNumber";
 import { useCan } from "@/composables/useCan";
 import { useFavoriteToggle } from "@/composables/useFavoriteToggle";
 import { useGallerySelectAll } from "@/composables/useGallerySelectAll";
+import { useConfirm } from "@/composables/useConfirm";
 import { useRomSync } from "@/composables/useRomSync";
 import { useSnackbar } from "@/composables/useSnackbar";
 import {
@@ -74,6 +75,7 @@ import {
   VISIBILITY_FLAG_KEYS,
 } from "@/utils/romStatus";
 import { settleWithLimit } from "@/utils/settleWithLimit";
+import { getNativeDownloadFileName } from "@/utils/downloadPath";
 import {
   FILLET_PX,
   NOTCH_RADIUS_PX,
@@ -93,6 +95,7 @@ defineOptions({ inheritAttrs: false });
 const { t } = useI18n();
 const emitter = inject<Emitter<Events>>("emitter");
 const snackbar = useSnackbar();
+const confirm = useConfirm();
 const selection = storeGallerySelection();
 // The count rolls up to its new value rather than snapping, so a selection
 // that grew by a tap is a number you see move.
@@ -121,6 +124,22 @@ const hasDeleteGrant = useCan("rom.delete");
 const canEditRom = useCan("rom.edit");
 // Bulk delete hits `POST /roms/delete`, which gates on ROMS_WRITE
 const canDelete = computed(() => hasDeleteGrant.value && canEditRom.value);
+const uninstallPending = ref(false);
+const canUninstallSelection = computed(() => {
+  const roms = selection.roms;
+  return Boolean(
+    isRommateDesktop() &&
+      roms.length > 0 &&
+      roms.every((rom) => {
+        const key = `${rom.platform_fs_slug}/${getNativeDownloadFileName(rom)}`;
+        const download = nativeDownloads.downloads[key];
+        return (
+          nativeDownloads.localFiles[key] === true &&
+          (!download || download.event === "finished")
+        );
+      }),
+  );
+});
 
 // `favorite` is the favourite collection, used to compute "are all
 // selected ROMs in favorites?" so the button can toggle between
@@ -333,6 +352,44 @@ function bulkLock() {
 function bulkDelete() {
   if (selection.count === 0) return;
   emitter?.emit("showDeleteRomDialog", selection.roms);
+}
+
+async function bulkUninstall() {
+  const roms = selection.roms;
+  if (
+    roms.length === 0 ||
+    !canUninstallSelection.value ||
+    uninstallPending.value
+  ) {
+    return;
+  }
+
+  uninstallPending.value = true;
+  try {
+    const confirmed = await confirm({
+      title: t("rom.local-file-delete-title"),
+      body: t("rom.local-file-delete-body"),
+      confirmText: t("rom.local-file-delete"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    const results = await Promise.allSettled(
+      roms.map((rom) => nativeDownloads.deleteLocalRom(rom)),
+    );
+    const succeeded = roms.filter((_, index) => results[index]!.status === "fulfilled");
+    const failed = results.some((result) => result.status === "rejected");
+
+    for (const rom of succeeded) {
+      snackbar.success(
+        t("rom.local-file-delete-success", { name: rom.fs_name }),
+        { icon: "mdi-check-bold" },
+      );
+    }
+    if (failed) snackbar.error(t("rom.local-file-delete-failed"));
+  } finally {
+    uninstallPending.value = false;
+  }
 }
 
 // ── Outline ─────────────────────────────────────────────────────────
@@ -582,6 +639,24 @@ function clear() {
               variant="text"
               :aria-label="t('rom.lock-fields')"
               @click="bulkLock"
+            />
+          </template>
+        </RTooltip>
+
+        <RTooltip
+          v-if="canUninstallSelection"
+          :text="t('rom.local-file-uninstall')"
+        >
+          <template #activator="{ props: tipProps }">
+            <RButton
+              v-bind="tipProps"
+              icon="mdi-download-off-outline"
+              variant="text"
+              color="danger"
+              :loading="uninstallPending"
+              :disabled="uninstallPending"
+              :aria-label="t('rom.local-file-uninstall')"
+              @click="bulkUninstall"
             />
           </template>
         </RTooltip>
